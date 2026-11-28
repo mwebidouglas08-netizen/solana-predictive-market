@@ -1,6 +1,5 @@
 {
   "installCommand": "pnpm install",
   "buildCommand": "pnpm --filter @prediction-perps/web build",
-  "outputDirectory": "apps/web/.next",
   "framework": "nextjs"
 }
