@@ -76,7 +76,7 @@ export function TxHistoryPanel({ market }: { market?: string }) {
     void load();
     const id = setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 10000);
+    }, 15000);
     return () => {
       active = false;
       clearInterval(id);
