@@ -48,6 +48,7 @@ async function upsertMarkets() {
     const row = {
       market_pda: pda,
       market_id: acct.marketId.toString(),
+      market_name: new TextDecoder().decode(new Uint8Array(acct.name || [])).replace(/\0/g, "").trim() || null,
       authority: acct.authority.toBase58(),
       collateral_mint: acct.collateralMint.toBase58(),
       yes_mint: acct.yesMint.toBase58(),

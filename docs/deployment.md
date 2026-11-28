@@ -8,7 +8,7 @@ Wallet signatures execute against the external pm-AMM program on Solana. Supabas
 
 ## Database
 
-The connected project's previously empty database was provisioned on 2026-11-28 using the connector migration `phase3_read_model` (core tables, hardening indexes and read-only grants). Do not reapply the initial CREATE statements to that project. On a new project apply `supabase/schema.sql`, or migrations 0001 through 0003 in order. Existing deployments should apply only missing migrations.
+The connected project's previously empty database was provisioned on 2026-11-28 using the connector migration `phase3_read_model` (core tables, hardening indexes and read-only grants). Do not reapply the initial CREATE statements to that project. On a new project apply `supabase/schema.sql`, or migrations 0001 through 0004 in order. Existing deployments should apply only missing migrations. The connected project also received `market_display_names` (0004) for on-chain market questions in the discovery UI.
 
 RLS is enabled on all five tables. `anon`/`authenticated` can SELECT markets, snapshots, transactions, and positions, but cannot write. Indexer cursors have no public access. Only the trusted worker uses a service-role key.
 
@@ -32,6 +32,6 @@ The standalone Express API is optional/legacy. It accepts `SUPABASE_PUBLISHABLE_
 
 ## Release verification and remaining gates
 
-Run `pnpm test`, `pnpm typecheck`, `pnpm build`. See `docs/audit-2026-11-28.md` for evidence and limitations. Then verify live markets, worker cursor advancement, wallet creation, buy, liquidity withdrawal, redemption and resolution-dependent claims with a funded **devnet** wallet. Do not use real-money mainnet as a test environment.
+Run `pnpm test`, `pnpm typecheck`, `pnpm build`, and `pnpm test:e2e` (install Playwright Chromium first). See `docs/frontend-delivery.md` for UI and browser-test coverage. See `docs/audit-2026-11-28.md` for evidence and limitations. Then verify live markets, worker cursor advancement, wallet creation, buy, liquidity withdrawal, redemption and resolution-dependent claims with a funded **devnet** wallet. Do not use real-money mainnet as a test environment.
 
 No frontend deployment or persistent worker was provisioned in this session. The sandbox cannot reach Supabase REST or Solana RPC directly, so hosted end-to-end testing remains required. Mainnet release additionally requires remediation/review of remaining dependency advisories, an independent financial/security audit, a resolution/authority operational model, legal review, monitoring and explicit mainnet authorization. The repo's own perpetuals program is a scaffold, not a working perpetual futures engine.

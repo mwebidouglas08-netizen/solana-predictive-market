@@ -185,3 +185,5 @@ revoke all on public.markets, public.market_snapshots, public.tx_events, public.
 grant select on public.markets, public.market_snapshots, public.tx_events, public.positions to anon, authenticated;
 grant all on public.markets, public.market_snapshots, public.tx_events, public.positions, public.indexer_cursors to service_role;
 grant usage, select on sequence public.market_snapshots_id_seq to service_role;
+-- Preserve on-chain questions in the read model for market discovery and search.
+alter table public.markets add column if not exists market_name text;

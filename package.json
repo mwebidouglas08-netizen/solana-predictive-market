@@ -13,6 +13,10 @@
     "test:pm-amm": "pnpm --filter pm-amm-quickstart-devnet start",
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
-    "test": "pnpm --filter @prediction-perps/indexer exec tsx --tsconfig ../../apps/web/tsconfig.json --test ../../tests/unit/*.test.ts"
+    "test": "pnpm --filter @prediction-perps/indexer exec tsx --tsconfig ../../apps/web/tsconfig.json --test ../../tests/unit/*.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }
