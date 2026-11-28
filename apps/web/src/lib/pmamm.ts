@@ -32,13 +32,17 @@ export function computeMarketState(m: any) {
 export function quoteBuy(market: any, side: "yes" | "no", usdcAmount: number) {
   const s = computeMarketState(market);
   const amountIn = Math.floor(usdcAmount * 1_000_000);
-  if (amountIn <= 0) return { ...s, amountIn: 0, output: 0, minOutput: 0 };
+  if (!Number.isSafeInteger(amountIn) || amountIn <= 0) return { ...s, amountIn: 0, output: 0, minOutput: 0 };
   const { output } = estimateSwapOutput(s.x, s.y, s.lEff, amountIn * 0.98, side);
   return { ...s, amountIn, output, minOutput: Math.max(0, Math.floor(output * 0.99)) };
 }
 
 export function toRawUsdc(amount: number) {
-  return Math.floor(amount * 1_000_000);
+  const raw = Math.round(amount * 1_000_000);
+  if (!Number.isSafeInteger(raw) || raw <= 0 || Math.abs(raw / 1_000_000 - amount) > 1e-10) {
+    throw new Error("Amount must be positive, within safe range, and have at most 6 decimals");
+  }
+  return raw;
 }
 
 export function parseAmount(input: string) {

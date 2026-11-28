@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { collectSignatures } from "./pagination.js";
 import { createClient } from "@supabase/supabase-js";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { createReadOnlyPmAmmClient, computeMarketState } from "@prediction-perps/pm-amm-sdk";
@@ -8,9 +9,13 @@ const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const RPC_URL = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
 const PROGRAM_ID = process.env.PM_AMM_PROGRAM_ID || "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y";
 const COLLATERAL_MINT = process.env.PM_AMM_COLLATERAL_MINT || "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ";
-const POLL_MS = Number(process.env.INDEXER_POLL_MS || 15000);
-const MARKET_LIMIT = Number(process.env.INDEXER_MARKET_LIMIT || 100);
-const TX_LIMIT = Number(process.env.INDEXER_TX_LIMIT || 25);
+function positiveInt(name: string, fallback: number, max = Number.MAX_SAFE_INTEGER) {
+  const n = Number(process.env[name] || fallback);
+  if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error(`Invalid ${name}`);
+  return n;
+}
+const POLL_MS = positiveInt("INDEXER_POLL_MS", 15000);
+const TX_LIMIT = positiveInt("INDEXER_TX_LIMIT", 100, 1000);
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Indexer requires service role for writes.");
@@ -22,17 +27,20 @@ const connection = new Connection(RPC_URL, "confirmed");
 const pm = createReadOnlyPmAmmClient({ rpcUrl: RPC_URL, programId: PROGRAM_ID, collateralMint: COLLATERAL_MINT });
 
 async function getCursor(id: string) {
-  const { data } = await supabase.from("indexer_cursors").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("indexer_cursors").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
   return data;
 }
 async function setCursor(id: string, patch: Record<string, any>) {
-  await supabase.from("indexer_cursors").upsert({ id, ...patch, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  const { error } = await supabase.from("indexer_cursors").upsert({ id, ...patch, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw error;
 }
 
 async function upsertMarkets() {
   const markets = await pm.fetchAllMarkets(443);
   const now = new Date().toISOString();
-  const slice = markets.slice(0, MARKET_LIMIT);
+  const slice = markets;
+  const slot = await connection.getSlot("confirmed");
   for (const m of slice) {
     const acct: any = m.account;
     const pda = m.publicKey.toBase58();
@@ -54,19 +62,21 @@ async function upsertMarkets() {
     const { error } = await supabase.from("markets").upsert(row, { onConflict: "market_pda" });
     if (error) throw error;
     const { error: snapErr } = await supabase.from("market_snapshots").insert({
-      market_pda: pda, slot: 0, signature: null, yes_price: s.yesPrice, no_price: s.noPrice, reserve_yes: s.x, reserve_no: s.y, l_eff: s.lEff, captured_at: now,
+      market_pda: pda, slot, signature: null, yes_price: s.yesPrice, no_price: s.noPrice, reserve_yes: s.x, reserve_no: s.y, l_eff: s.lEff, captured_at: now,
     });
-    if (snapErr) console.warn("snapshot insert failed", pda, snapErr.message);
+    if (snapErr) throw snapErr;
   }
-  await setCursor("pmamm-markets", { last_slot: 0, last_signature: null });
+  await setCursor("pmamm-markets", { last_slot: slot, last_signature: null });
   return { indexed: slice.length, total: markets.length };
 }
 
 async function ingestMarketTx(marketPda: string) {
   const cursorId = `tx:${marketPda}`;
   const cursor = await getCursor(cursorId);
-  const before = cursor?.last_signature || undefined;
-  const sigs = await connection.getSignaturesForAddress(new PublicKey(marketPda), { limit: TX_LIMIT, until: before });
+  const sigs = await collectSignatures(
+    (options) => connection.getSignaturesForAddress(new PublicKey(marketPda), options),
+    TX_LIMIT, cursor?.last_signature || undefined,
+  );
   const ordered = sigs.slice().reverse();
   for (const s of ordered) {
     const row = {
@@ -80,7 +90,7 @@ async function ingestMarketTx(marketPda: string) {
       ingested_at: new Date().toISOString(),
     };
     const { error } = await supabase.from("tx_events").upsert(row, { onConflict: "signature" });
-    if (error) console.warn("tx upsert failed", s.signature, error.message);
+    if (error) throw error;
   }
   const newest = sigs[0]?.signature;
   if (newest) await setCursor(cursorId, { last_signature: newest, last_slot: sigs[0]?.slot ?? null });
@@ -88,7 +98,13 @@ async function ingestMarketTx(marketPda: string) {
 }
 
 async function ingestTxForTopMarkets() {
-  const { data: markets } = await supabase.from("markets").select("market_pda").order("updated_at", { ascending: false }).limit(20);
+  const markets: { market_pda: string }[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("markets").select("market_pda").order("market_pda").range(offset, offset + 499);
+    if (error) throw error;
+    markets.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
   let total = 0;
   for (const m of markets || []) {
     try { total += (await ingestMarketTx(m.market_pda)).ingested; }

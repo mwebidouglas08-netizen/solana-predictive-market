@@ -5,15 +5,24 @@ import { createClient } from "@supabase/supabase-js";
 
 const PORT = Number(process.env.PORT || process.env.API_PORT || 8787);
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error("Missing SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY/SUPABASE_ANON_KEY");
+  console.error("Missing SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY/SUPABASE_ANON_KEY");
   process.exit(1);
 }
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  if (req.query.limit !== undefined && (!/^\d+$/.test(String(req.query.limit)) || Number(req.query.limit) < 1 || Number(req.query.limit) > 200)) {
+    return res.status(400).json({ error: "limit must be an integer from 1 to 200" });
+  }
+  if (req.query.resolved !== undefined && !["true", "false"].includes(String(req.query.resolved))) {
+    return res.status(400).json({ error: "invalid resolved filter" });
+  }
+  next();
+});
 
 app.get("/health", async (_req, res) => {
   const { error } = await supabase.from("markets").select("market_pda", { head: true, count: "exact" }).limit(1);
@@ -35,7 +44,8 @@ app.get("/markets/:pda", async (req, res) => {
   const { data, error } = await supabase.from("markets").select("*").eq("market_pda", req.params.pda).maybeSingle();
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: "not_found" });
-  const { data: snapshots } = await supabase.from("market_snapshots").select("*").eq("market_pda", req.params.pda).order("captured_at", { ascending: false }).limit(50);
+  const { data: snapshots, error: snapshotError } = await supabase.from("market_snapshots").select("*").eq("market_pda", req.params.pda).order("captured_at", { ascending: false }).limit(50);
+  if (snapshotError) return res.status(503).json({ error: "snapshot_read_failed" });
   res.json({ market: data, snapshots: snapshots ?? [] });
 });
 
@@ -52,4 +62,4 @@ app.get("/positions/:owner", async (req, res) => {
   res.json({ positions: data ?? [] });
 });
 
-app.listen(PORT, () => console.log(`api listening on :${PORT}`));
+app.listen(PORT, "0.0.0.0", () => console.log(`api listening on :${PORT}`));

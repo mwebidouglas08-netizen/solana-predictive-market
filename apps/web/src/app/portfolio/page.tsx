@@ -23,7 +23,7 @@ export default function PortfolioPage() {
       const markets = await rc.fetchAllMarkets(443);
       const owner = wallet.publicKey!;
       const out: any[] = [];
-      for (const m of markets.slice(0, 60)) {
+      for (const m of markets) {
         const acct = m.account as any;
         const yesAta = getAssociatedTokenAddressSync(new PublicKey(acct.yesMint.toBase58()), owner);
         const noAta = getAssociatedTokenAddressSync(new PublicKey(acct.noMint.toBase58()), owner);

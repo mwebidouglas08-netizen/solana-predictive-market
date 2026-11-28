@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { signerClient } from "@/lib/pmamm";
+import { signerClient, toRawUsdc } from "@/lib/pmamm";
 import { COLLATERAL_MINT, explorerTx } from "@/lib/config";
 import { upsertTx } from "@/lib/tx-history";
 
@@ -22,13 +22,16 @@ export function CreateMarketPanel({ onCreated }: { onCreated?: (marketPda: strin
     try {
       if (!wallet.publicKey || !wallet.signTransaction) throw new Error("Connect wallet to create market");
       const trimmed = name.trim();
-      if (trimmed.length < 1 || trimmed.length > 64) throw new Error("Market name must be 1-64 chars");
+      if (trimmed.length < 1 || new TextEncoder().encode(trimmed).length > 64) throw new Error("Market name must be 1-64 UTF-8 bytes");
       const hours = Number(durationHours);
       if (!Number.isFinite(hours) || hours < 1) throw new Error("Duration must be >= 1 hour");
       const pct = Number(initialYesPct);
       if (!Number.isFinite(pct) || pct < 1 || pct > 99) throw new Error("Initial YES % must be 1-99");
       const dep = Number(depositUsdc);
       if (!Number.isFinite(dep) || dep < 0) throw new Error("Deposit must be >= 0");
+
+      if (dep > 0) toRawUsdc(dep);
+      if (!Number.isSafeInteger(Math.floor(hours * 3600))) throw new Error("Duration is too large");
 
       setBusy(true);
       setStatus("Submitting createMarket transaction...");

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import { BN } from "@anchor-lang/core";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -38,6 +39,7 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
     const pk = new PublicKey(marketPda);
     const m = await rc.fetchMarket(pk);
     setMarket(m);
+    setBalances({});
     if (wallet.publicKey && m) {
       const b = await fetchWalletBalances(connection, wallet.publicKey, m);
       let lp = "0";
@@ -59,6 +61,7 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
   }, [market, action, amount]);
 
   async function run() {
+    let submitted = "";
     try {
       if (!wallet.publicKey || !wallet.signTransaction) throw new Error("Connect wallet");
       if (!market) throw new Error("Market not loaded");
@@ -71,7 +74,7 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
 
       if (action === "buyYes") sig = await sc.send.swap(pk, "usdcToYes", toRawUsdc(amt), Math.max(0, q?.minOutput || 0));
       else if (action === "buyNo") sig = await sc.send.swap(pk, "usdcToNo", toRawUsdc(amt), Math.max(0, q?.minOutput || 0));
-      else if (action === "deposit") sig = await sc.send.depositLiquidity(pk, amt);
+      else if (action === "deposit") { toRawUsdc(amt); sig = await sc.send.depositLiquidity(pk, amt); }
       else if (action === "withdraw") {
         const shares = amount.trim();
         if (!/^\d+$/.test(shares)) throw new Error("Withdraw amount must be raw integer LP shares");
@@ -81,14 +84,15 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
       else if (action === "claimWinnings") sig = await sc.send.claimWinnings(pk);
       else if (action === "claimResiduals") sig = await sc.send.claimLpResiduals(pk);
 
+      submitted = sig;
       setTx(sig);
       setStatus("Confirmed on-chain");
       upsertTx({ signature: sig, action: txAction, market: marketPda, amount: amt ? String(amt) : undefined, side: action.includes("Yes") ? "YES" : action.includes("No") ? "NO" : undefined, status: "confirmed", timestamp: Date.now() });
-      await refresh();
+      await refresh().catch(() => setStatus("Confirmed on-chain; balance refresh failed. Refresh to retry."));
     } catch (e: any) {
       const msg = e?.message || String(e);
       setStatus(msg);
-      if (tx) upsertTx({ signature: tx, action: action as TxAction, market: marketPda, amount, status: "failed", timestamp: Date.now(), error: msg });
+      if (submitted) upsertTx({ signature: submitted, action: action as TxAction, market: marketPda, amount, status: "failed", timestamp: Date.now(), error: msg });
     } finally { setBusy(false); }
   }
 
@@ -96,7 +100,7 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
 
   return (
     <div className="rounded-xl border border-slate-800 bg-panel p-5">
-      <h2 className="mb-2 text-lg font-semibold">Trade / Liquidity / Redeem</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Trade / Liquidity / Redeem</h2><WalletMultiButton /></div>
       <div className="mb-4 grid gap-2 text-sm text-slate-300 md:grid-cols-4">
         <div>YES: {q ? `${(q.yesPrice * 100).toFixed(2)}%` : "..."}</div>
         <div>NO: {q ? `${(q.noPrice * 100).toFixed(2)}%` : "..."}</div>
@@ -111,7 +115,7 @@ export function TradePanel({ marketPda }: { marketPda: string }) {
           {(Object.keys({ buyYes: 1, buyNo: 1, deposit: 1, withdraw: 1, redeem: 1, claimWinnings: 1, claimResiduals: 1 }) as Action[]).map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
         </select>
         {needsAmount && <input value={amount} onChange={(e) => setAmount(e.target.value)} className="rounded bg-slate-900 p-2" placeholder={action === "withdraw" ? "LP shares (raw integer)" : "Amount"} inputMode="decimal" />}
-        {(action === "buyYes" || action === "buyNo") && <div className="text-sm text-slate-400">Est. output: {q?.output?.toFixed?.(6) ?? "-"} (min {q?.minOutput ?? "-"}) • 2% fee on USDC leg</div>}
+        {(action === "buyYes" || action === "buyNo") && <div className="text-sm text-slate-400">Est. output: {q ? (q.output / 1_000_000).toFixed(6) : "-"} (min {q ? (q.minOutput / 1_000_000).toFixed(6) : "-"}) • 2% fee on USDC leg</div>}
         {action === "withdraw" && <div className="text-xs text-slate-500">Withdraw expects raw LP share units (BN). Use LP shares shown above.</div>}
         <button onClick={run} disabled={!wallet.connected || busy} className="rounded bg-accent px-4 py-2 font-medium text-slate-950 disabled:opacity-50">{busy ? "Executing..." : "Execute on-chain"}</button>
         {status && <div className={`text-sm break-all ${status.toLowerCase().includes("error") || status.toLowerCase().includes("fail") ? "text-red-300" : "text-slate-300"}`}>{status}</div>}

@@ -14,13 +14,13 @@ export function TxHistoryPanel({ market }: { market?: string }) {
       if (market) {
         try {
           const api = await fetchApiMarketTx(market, 30);
-          if (active && api?.tx) {
+          if (active && api?.tx?.length) {
             setSource("api");
             setRows(api.tx.map((t: any) => ({
               signature: t.signature,
               action: t.action || "pmamm_tx",
               market: t.market_pda,
-              status: "confirmed",
+              status: t.action === "unknown_error" || t.raw?.err ? "failed" : "confirmed",
               timestamp: t.block_time ? new Date(t.block_time).getTime() : Date.now(),
             })));
             return;

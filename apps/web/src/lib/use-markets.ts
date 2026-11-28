@@ -25,7 +25,7 @@ export function useMarkets(limit = 30) {
       setError(null);
       if (API_URL) {
         try {
-          const res = await fetch(`${API_URL}/markets?limit=${limit}`, { cache: "no-store" });
+          const res = await fetch(`${API_URL}/markets?limit=${limit}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
           if (res.ok) {
             const json = await res.json();
             const rows = (json.markets || []).map((m: any) => ({
@@ -37,8 +37,8 @@ export function useMarkets(limit = 30) {
               initialPriceBps: Number(m.initial_price_bps || 5000),
               source: "api" as const,
             }));
-            setMarkets(rows);
-            return;
+            // An empty read model may mean the indexer has not caught up yet.
+            if (rows.length > 0) { setMarkets(rows); return; }
           }
         } catch {}
       }
