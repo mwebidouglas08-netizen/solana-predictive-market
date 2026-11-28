@@ -2224,3 +2224,10 @@ main {
     transform: none;
   }
 }
+
+.install-control, .wallet-access { position: relative; }
+.install-control > button { border: 1px solid #53636a; border-radius: 8px; padding: 8px; font-size: 12px; }
+.install-control p, .wallet-handoff { position: absolute; right: 0; top: 100%; z-index: 100; width: min(320px, 85vw); padding: 18px; background: #10181c; color: #fff; border: 1px solid #53636a; border-radius: 12px; box-shadow: 0 10px 40px #0008; }
+.wallet-handoff p { font-size: 13px; margin: 12px 0; line-height: 1.5; }
+.wallet-handoff a { display: block; color: #72e5ae; padding: 10px 0; }
+@media(max-width: 480px) { .topbar-right { gap: 6px; } .topbar-right .network-badge { display: none; } }

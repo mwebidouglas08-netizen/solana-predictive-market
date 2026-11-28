@@ -1,0 +1,13 @@
+# Installation and real-wallet support
+
+Forecast now supplies a standalone web manifest, 192/512 PNG maskable icons, Apple web app metadata, service-worker registration, and an Install app control. Native install prompts are browser-controlled and require HTTPS; iOS uses Safari → Share → Add to Home Screen. This is an online-only PWA: it never caches balances, market data, wallet state, APIs or signed requests.
+
+Desktop connection uses the installed Phantom/Solflare or Wallet Standard provider and wallet approval. On Android/iOS outside an injected wallet browser, Connect wallet offers official Phantom and Solflare browse universal links preserving the page/market/side. The user opens/unlocks the real wallet, then connects on the same site in its in-app browser. No test wallet or simulated connection is included in production code. Connection errors are surfaced; the user can retry or disconnect with the standard wallet control. Adapter autoConnect can restore a previously approved session where supported by the wallet, not manufacture approval.
+
+**Not implemented or claimed:** transferring an authenticated wallet session back from a wallet browser into a different browser or installed PWA. Browser storage/provider permissions are isolated. A connected indicator is derived from the wallet adapter, never from a return URL parameter. Implementing cross-app return sessions requires a wallet-specific encrypted session transport (including transaction signing, expiry and disconnect), not a redirect claiming success. This release uses the supported in-wallet-browser route instead. Connection alone is account authorization, not a signed login/authentication session.
+
+## Validation
+
+Local: 16 unit tests, typecheck, production build, and 12 desktop/mobile browser regression tests passed before the final small connection-error banner change (subsequent CI validates the final commit). Browser tests check installation resources, actual universal-link construction and session-scope messaging; they do NOT approve real wallet prompts. An initial local browser run hit a stale pre-existing Next process; after stopping it and serving the new production build all 12 tests passed.
+
+Real-device acceptance remains required: install over HTTPS, open a real Phantom/Solflare app, unlock, approve/reject, verify address/account change/disconnect, restore an approved session, and sign a devnet transaction with an Explorer-confirmed result. No real extension/mobile device approval or production transaction was executed for this change. Prior signed testing was blocked by the RPC SOL faucet returning 410. Do not equate green build/deployment or link tests with a passed end-to-end real-wallet transaction.
