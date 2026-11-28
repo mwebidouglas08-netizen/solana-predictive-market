@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && esbuild src/index.ts --platform=node --format=cjs --packages=external --outfile=dist/index.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke:devnet": "node smoke-devnet.cjs"
   },
@@ -17,7 +17,15 @@
     "@solana/web3.js": "^1.98.4"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "tsx": "^4.20.0",
     "typescript": "^5.9.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
   }
 }

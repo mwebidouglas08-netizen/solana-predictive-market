@@ -47,5 +47,7 @@ async function request(route) {
   result.ok = result.checks.every(c => !c.required || c.status === "passed");
   const file = process.env.PRODUCTION_REPORT_PATH || "test-results/production-smoke.json";
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(result, null, 2));
+  // GitHub annotations keep evidence accessible even when artifact storage is unreachable.
+  if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Live read-only evidence::${JSON.stringify(result).replace(/%/g, "%25")}`);
   if (!result.ok) process.exitCode = 1;
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
