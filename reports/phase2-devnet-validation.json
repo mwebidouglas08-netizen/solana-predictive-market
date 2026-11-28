@@ -1,0 +1,49 @@
+{
+  "wallet": "ECNYh6fyFrf2nLZZJ6pghhLdqqwdwGA8V19vSrAo4JTS",
+  "market": "8LRUN4Q8ZqAh8pyRgEVbrdrQYeAned2TsLXTKwbo3fCH",
+  "results": [
+    {
+      "name": "createMarket",
+      "ok": true,
+      "marketId": 242493551167637,
+      "marketPda": "8LRUN4Q8ZqAh8pyRgEVbrdrQYeAned2TsLXTKwbo3fCH",
+      "signature": "4Fe61SpBnqpjoye1wN5AS2xvv8HhAy5KeogkhdrfnHEi5Y5CHQEEBQ1ChtNr8wESaQH4cxLcDNQj47ieDPA4SCZ3"
+    },
+    {
+      "name": "swapUsdcToYes",
+      "ok": true,
+      "signature": "w1m88H2MPSCQikSUV1UQz1pYqTERZ7cEk21ybX7i6JSfSVCFqoNGdnHEfTPcoUWRFdz7JPHRq3DRxdV3M6vjQDF"
+    },
+    {
+      "name": "depositLiquidity",
+      "ok": true,
+      "signature": "2KqJMb2JiZHRfybJQpFh2hokekUEzf8v12H75N4gSbxoSgFiQ4rgURqZBWwTHoThRt68KCuXijvHBwiv7girLjWc",
+      "lpShares": "375931497587673949392"
+    },
+    {
+      "name": "withdrawLiquidity",
+      "ok": true,
+      "signature": "5zgnek5KwLNz2bu34BHDMbLMt1uZbEeFBjFppNkoFmb5a9Yi6RihBAq1ZiJ6GGgpRfkixxD5XQzsneByXmoY1vuT",
+      "burned": "37593149758767394939",
+      "remaining": "338338347828906554453"
+    },
+    {
+      "name": "redeemPair",
+      "ok": true,
+      "signature": "4vU1eXjttJ3945yb3RLE7jktZ4iA9YRmT1T98fdkE4efu4K4VQ9QnXqMdTKaEfxJFm6vs8braiCghwjUfpuYyVUC",
+      "amount": 100000
+    },
+    {
+      "name": "claimWinningsUnresolved",
+      "ok": true,
+      "expectedFailure": true,
+      "error": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 1: custom program error: 0x1771. \nLogs: \n[\n  \"Program ComputeBudget111111111111111111111111111111 invoke [1]\",\n  \"Program ComputeBudget111111111111111111111111111111 success\",\n  \"Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y invoke [1]\",\n  \"Program log: Instruction: ClaimWinnings\",\n  \"Program log: AnchorError thrown in programs/pm_amm/src/instructions/claim_winnings.rs:66. Error Code: MarketNotResolved. Error Number: 6001. Error Message: Market not yet resolved.\",\n  \"Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y consumed 12754 of 1399850 compute units\",\n  \"Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y failed: custom program error: 0x1771\"\n]. \nCatch the `SendTransactionError` and call `getLogs()` on it for full details."
+    },
+    {
+      "name": "claimResidualsCheck",
+      "ok": true,
+      "signature": "2Wr6q14mUZbvRpQ8BEuVWm2R8pJ4eNyZ7VUCQ6C9q52nZCksCwKNWQk1JbXAZZoLwmdASWaXPc9TTtfEFFT2USo9"
+    }
+  ],
+  "ts": "2026-11-28T17:14:54.493Z"
+}

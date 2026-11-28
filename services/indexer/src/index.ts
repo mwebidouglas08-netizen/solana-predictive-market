@@ -1,0 +1,111 @@
+import "dotenv/config";
+import { createClient } from "@supabase/supabase-js";
+import { Connection, PublicKey } from "@solana/web3.js";
+import { createReadOnlyPmAmmClient, computeMarketState } from "@prediction-perps/pm-amm-sdk";
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const RPC_URL = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
+const PROGRAM_ID = process.env.PM_AMM_PROGRAM_ID || "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y";
+const COLLATERAL_MINT = process.env.PM_AMM_COLLATERAL_MINT || "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ";
+const POLL_MS = Number(process.env.INDEXER_POLL_MS || 15000);
+const MARKET_LIMIT = Number(process.env.INDEXER_MARKET_LIMIT || 100);
+const TX_LIMIT = Number(process.env.INDEXER_TX_LIMIT || 25);
+
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Indexer requires service role for writes.");
+  process.exit(1);
+}
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const connection = new Connection(RPC_URL, "confirmed");
+const pm = createReadOnlyPmAmmClient({ rpcUrl: RPC_URL, programId: PROGRAM_ID, collateralMint: COLLATERAL_MINT });
+
+async function getCursor(id: string) {
+  const { data } = await supabase.from("indexer_cursors").select("*").eq("id", id).maybeSingle();
+  return data;
+}
+async function setCursor(id: string, patch: Record<string, any>) {
+  await supabase.from("indexer_cursors").upsert({ id, ...patch, updated_at: new Date().toISOString() }, { onConflict: "id" });
+}
+
+async function upsertMarkets() {
+  const markets = await pm.fetchAllMarkets(443);
+  const now = new Date().toISOString();
+  const slice = markets.slice(0, MARKET_LIMIT);
+  for (const m of slice) {
+    const acct: any = m.account;
+    const pda = m.publicKey.toBase58();
+    const s = computeMarketState(acct);
+    const row = {
+      market_pda: pda,
+      market_id: acct.marketId.toString(),
+      authority: acct.authority.toBase58(),
+      collateral_mint: acct.collateralMint.toBase58(),
+      yes_mint: acct.yesMint.toBase58(),
+      no_mint: acct.noMint.toBase58(),
+      vault: acct.vault.toBase58(),
+      end_ts: new Date(Number(acct.endTs.toString()) * 1000).toISOString(),
+      initial_price_bps: acct.initialPriceBps,
+      resolved: acct.resolved,
+      winning_side: acct.winningSide,
+      updated_at: now,
+    };
+    const { error } = await supabase.from("markets").upsert(row, { onConflict: "market_pda" });
+    if (error) throw error;
+    const { error: snapErr } = await supabase.from("market_snapshots").insert({
+      market_pda: pda, slot: 0, signature: null, yes_price: s.yesPrice, no_price: s.noPrice, reserve_yes: s.x, reserve_no: s.y, l_eff: s.lEff, captured_at: now,
+    });
+    if (snapErr) console.warn("snapshot insert failed", pda, snapErr.message);
+  }
+  await setCursor("pmamm-markets", { last_slot: 0, last_signature: null });
+  return { indexed: slice.length, total: markets.length };
+}
+
+async function ingestMarketTx(marketPda: string) {
+  const cursorId = `tx:${marketPda}`;
+  const cursor = await getCursor(cursorId);
+  const before = cursor?.last_signature || undefined;
+  const sigs = await connection.getSignaturesForAddress(new PublicKey(marketPda), { limit: TX_LIMIT, until: before });
+  const ordered = sigs.slice().reverse();
+  for (const s of ordered) {
+    const row = {
+      signature: s.signature,
+      slot: s.slot,
+      block_time: s.blockTime ? new Date(s.blockTime * 1000).toISOString() : null,
+      market_pda: marketPda,
+      signer: null,
+      action: s.err ? "unknown_error" : "pmamm_tx",
+      raw: s as any,
+      ingested_at: new Date().toISOString(),
+    };
+    const { error } = await supabase.from("tx_events").upsert(row, { onConflict: "signature" });
+    if (error) console.warn("tx upsert failed", s.signature, error.message);
+  }
+  const newest = sigs[0]?.signature;
+  if (newest) await setCursor(cursorId, { last_signature: newest, last_slot: sigs[0]?.slot ?? null });
+  return { marketPda, ingested: ordered.length };
+}
+
+async function ingestTxForTopMarkets() {
+  const { data: markets } = await supabase.from("markets").select("market_pda").order("updated_at", { ascending: false }).limit(20);
+  let total = 0;
+  for (const m of markets || []) {
+    try { total += (await ingestMarketTx(m.market_pda)).ingested; }
+    catch (e: any) { console.warn("tx ingest failed", m.market_pda, e?.message || e); }
+  }
+  return total;
+}
+
+async function main() {
+  console.log("pm-amm indexer starting", { RPC_URL, PROGRAM_ID, POLL_MS });
+  while (true) {
+    try {
+      const m = await upsertMarkets();
+      const tx = await ingestTxForTopMarkets();
+      console.log(`indexed markets=${m.indexed}/${m.total} tx_ingested=${tx}`);
+    } catch (e) { console.error("indexer loop error", e); }
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+}
+main().catch((e) => { console.error(e); process.exit(1); });

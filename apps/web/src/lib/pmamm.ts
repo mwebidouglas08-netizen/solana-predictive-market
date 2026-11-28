@@ -1,0 +1,58 @@
+"use client";
+import { Connection, PublicKey } from "@solana/web3.js";
+import { PmAmmClient } from "@pm-amm/sdk";
+import { BN } from "@anchor-lang/core";
+import { i80f48ToNumber, priceFromReserves, estimateSwapOutput } from "@pm-amm/sdk/math";
+import { AnchorProvider } from "@anchor-lang/core";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { COLLATERAL_MINT, PM_AMM_PROGRAM_ID } from "./config";
+
+export function readClient(connection: Connection) {
+  return PmAmmClient.readOnly(connection, new PublicKey(PM_AMM_PROGRAM_ID), new PublicKey(COLLATERAL_MINT));
+}
+
+export function signerClient(connection: Connection, wallet: any) {
+  const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+  return PmAmmClient.fromProvider(provider, new PublicKey(PM_AMM_PROGRAM_ID), new PublicKey(COLLATERAL_MINT));
+}
+
+export function computeMarketState(m: any) {
+  const now = Math.floor(Date.now() / 1000);
+  const endTs = Number(m.endTs.toString());
+  const lZero = i80f48ToNumber(m.lZero);
+  const lEff = lZero * Math.sqrt(Math.max(endTs - now, 1));
+  const lLast = lZero * Math.sqrt(Math.max(endTs - Number(m.lastAccrualTs.toString()), 1));
+  const scale = lLast === 0 ? 1 : lEff / lLast;
+  const x = i80f48ToNumber(m.reserveYes) * scale;
+  const y = i80f48ToNumber(m.reserveNo) * scale;
+  const price = Math.max(0, Math.min(1, priceFromReserves(x, y, lEff)));
+  return { x, y, lEff, price, yesPrice: price, noPrice: 1 - price, endTs };
+}
+
+export function quoteBuy(market: any, side: "yes" | "no", usdcAmount: number) {
+  const s = computeMarketState(market);
+  const amountIn = Math.floor(usdcAmount * 1_000_000);
+  if (amountIn <= 0) return { ...s, amountIn: 0, output: 0, minOutput: 0 };
+  const { output } = estimateSwapOutput(s.x, s.y, s.lEff, amountIn * 0.98, side);
+  return { ...s, amountIn, output, minOutput: Math.max(0, Math.floor(output * 0.99)) };
+}
+
+export function toRawUsdc(amount: number) {
+  return Math.floor(amount * 1_000_000);
+}
+
+export function parseAmount(input: string) {
+  const n = Number(input);
+  if (!Number.isFinite(n) || n <= 0) throw new Error("Amount must be greater than 0");
+  return n;
+}
+
+export async function fetchWalletBalances(connection: Connection, owner: PublicKey, market: any) {
+  const usdcAta = getAssociatedTokenAddressSync(new PublicKey(market.collateralMint.toBase58()), owner);
+  const yesAta = getAssociatedTokenAddressSync(new PublicKey(market.yesMint.toBase58()), owner);
+  const noAta = getAssociatedTokenAddressSync(new PublicKey(market.noMint.toBase58()), owner);
+  const readBal = async (ata: PublicKey) => {
+    try { return (await connection.getTokenAccountBalance(ata)).value.uiAmountString || "0"; } catch { return "0"; }
+  };
+  return { usdc: await readBal(usdcAta), yes: await readBal(yesAta), no: await readBal(noAta) };
+}

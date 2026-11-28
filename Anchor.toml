@@ -1,0 +1,17 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+perp_engine = "GjcHs56dW9H7EXnD5Hqnaen2RA6o5fojFxWLCWzJK67r"
+
+[programs.localnet]
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "Devnet"
+wallet = "~/.config/solana/prediction-perps-devnet-rotated.json"

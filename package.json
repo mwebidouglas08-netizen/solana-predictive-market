@@ -1,0 +1,17 @@
+{
+  "name": "prediction-perps",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.29.0",
+  "engines": {
+    "node": ">=22.14.0 <23.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @prediction-perps/web dev",
+    "dev:indexer": "pnpm --filter @prediction-perps/indexer dev",
+    "dev:api": "pnpm --filter @prediction-perps/api dev",
+    "test:pm-amm": "pnpm --filter pm-amm-quickstart-devnet start",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build"
+  }
+}

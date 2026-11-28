@@ -1,0 +1,39 @@
+# dependencies / builds
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.next/
+**/.next/
+target/
+**/target/
+
+# env/secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+!**/.env.local.example
+!**/.env.production.example
+**/devnet-wallet.json
+
+# logs/misc
+*.log
+.DS_Store
+.vercel
+coverage/
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/devnet-wallet.json
+
+# Dependencies and build output
+node_modules/
+target/
+dist/
+.next/
+.vercel/
