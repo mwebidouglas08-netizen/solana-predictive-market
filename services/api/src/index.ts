@@ -15,6 +15,17 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Vercel routes public /api/* requests to this service.
+// Strip /api before matching the existing Express routes.
+app.use((req, _res, next) => {
+  if (req.url === "/api") {
+    req.url = "/";
+  } else if (req.url.startsWith("/api/")) {
+    req.url = req.url.slice(4);
+  }
+  next();
+});
+
 app.get("/health", async (_req, res) => {
   const { error } = await supabase.from("markets").select("market_pda", { head: true, count: "exact" }).limit(1);
   res.status(error ? 500 : 200).json({ ok: !error, ts: new Date().toISOString(), db: !error, error: error?.message });

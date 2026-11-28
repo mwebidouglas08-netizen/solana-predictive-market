@@ -1,9 +1,12 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL;
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 async function getJson<T>(path: string): Promise<T | null> {
-  if (!API_URL) return null;
   const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`API ${path} failed: ${res.status}`);
+
+  if (!res.ok) {
+    throw new Error(`API ${path} failed: ${res.status}`);
+  }
+
   return res.json() as Promise<T>;
 }
 

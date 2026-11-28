@@ -34,7 +34,7 @@ export function TxHistoryPanel({ market }: { market?: string }) {
       }
     };
     load();
-    const id = setInterval(load, 4000);
+    const id = setInterval(load, 15000);
     return () => { active = false; clearInterval(id); };
   }, [market]);
 

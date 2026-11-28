@@ -1,5 +1,8 @@
 import { PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
+import { BN } from "@anchor-lang/core";
+export { BN, PmAmmClient };
+export type { CreateMarketInput } from "@pm-amm/sdk";
 export declare const PM_AMM_PROGRAM_ID: PublicKey;
 export declare const DEVNET_MOCK_USDC: PublicKey;
 export interface PmAmmAdapterConfig {
