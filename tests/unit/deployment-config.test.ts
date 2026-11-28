@@ -20,6 +20,7 @@ test("repository-root Vercel builds target the package that actually owns Next.j
 test("repository-root routing forwards pages, static assets and API requests to the web build", () => {
   const config = json("vercel.json");
   const route = config.routes[0];
+  assert.equal(route.continue, true, "The prefix rewrite must continue into generated dynamic Next.js routes");
   for (const path of ["/", "/portfolio", "/market/address", "/api/health", "/_next/static/chunks/app.js", "/favicon.ico"]) {
     assert.equal(path.replace(new RegExp(`^${route.src}$`), route.dest), `/apps/web${path}`);
   }

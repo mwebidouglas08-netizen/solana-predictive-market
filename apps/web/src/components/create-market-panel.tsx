@@ -4,7 +4,7 @@ import { Icon } from "./icon";
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { signerClient, toRawUsdc } from "@/lib/pmamm";
+import { assertDevnetConnection, signerClient, toRawUsdc } from "@/lib/pmamm";
 import { COLLATERAL_MINT, explorerTx } from "@/lib/config";
 import { upsertTx } from "@/lib/tx-history";
 
@@ -49,6 +49,7 @@ export function CreateMarketPanel({
       setStatus("Submitting createMarket transaction...");
       setTx("");
       setMarketPda("");
+      await assertDevnetConnection(connection);
       const sc = signerClient(connection, wallet as any);
       const result = await sc.send.createMarket({
         name: trimmed,

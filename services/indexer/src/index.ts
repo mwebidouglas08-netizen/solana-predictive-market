@@ -42,7 +42,7 @@ async function setCursor(id: string, patch: Record<string, any>) {
 async function upsertMarkets() {
   const markets = await pm.fetchAllMarkets(443);
   const now = new Date().toISOString();
-  const slice = markets;
+  const slice = markets.filter(m => m.account.collateralMint.toBase58() === COLLATERAL_MINT);
   const slot = await connection.getSlot("confirmed");
   const captureSnapshots = Date.now() - lastSnapshotAt >= SNAPSHOT_INTERVAL_MS;
   for (const m of slice) {

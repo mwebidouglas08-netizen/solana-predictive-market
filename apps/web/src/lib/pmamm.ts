@@ -124,3 +124,16 @@ export async function fetchWalletBalances(
   ]);
   return { usdc, yes, no };
 }
+
+// Signing is intentionally devnet-only. Never rely solely on the UI network badge.
+export async function assertDevnetConnection(connection: Pick<Connection, "getGenesisHash">) {
+  const genesis = await connection.getGenesisHash();
+  if (genesis !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    throw new Error("Signing blocked: the configured RPC is not Solana devnet.");
+  }
+}
+export function assertSupportedCollateral(market: { collateralMint: PublicKey }) {
+  if (market.collateralMint.toBase58() !== COLLATERAL_MINT) {
+    throw new Error("This market uses unsupported collateral. Only the configured devnet mock USDC is supported.");
+  }
+}

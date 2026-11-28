@@ -68,7 +68,7 @@ export function useMarkets(limit = 100) {
             );
           }),
         ]);
-        rows = all.slice(0, limit).map((m: any) => ({
+        rows = all.filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT).slice(0, limit).map((m: any) => ({
           publicKey: m.publicKey.toBase58(),
           marketId: m.account.marketId.toString(),
           name: decodeMarketName(m.account.name),
