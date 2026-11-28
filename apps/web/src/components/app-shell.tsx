@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletConnect } from "./wallet-connect";
 import { Icon, type IconName } from "./icon";
 import { SOLANA_CLUSTER } from "@/lib/config";
 
@@ -92,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="status-dot" />
               {SOLANA_CLUSTER === "devnet" ? "Devnet" : SOLANA_CLUSTER}
             </span>
-            <WalletMultiButton />
+            <WalletConnect />
           </div>
         </header>
         <nav className="mobile-nav" aria-label="Mobile navigation">

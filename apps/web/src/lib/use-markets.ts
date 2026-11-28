@@ -32,6 +32,7 @@ export function useMarkets(limit = 100) {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       let rows: MarketRow[] = [];
+      // Try indexed API first; fall through to on-chain if empty or unavailable.
       try {
         const res = await fetch(`${API_URL}/markets?limit=${limit}`, {
           cache: "no-store",
@@ -47,12 +48,13 @@ export function useMarkets(limit = 100) {
             resolved: !!m.resolved,
             winningSide: Number(m.winning_side || 0),
             initialPriceBps: Number(m.initial_price_bps ?? 5000),
-            source: "api",
+            source: "api" as const,
           }));
         }
       } catch {
-        /* A chain read is the authoritative fallback. */
+        /* fall through to on-chain */
       }
+
       if (rows.length === 0) {
         const client = createReadOnlyPmAmmClient({
           rpcUrl: RPC_URL,
@@ -62,22 +64,22 @@ export function useMarkets(limit = 100) {
         const all = await Promise.race([
           client.fetchAllMarkets(443),
           new Promise<never>((_, reject) => {
-            timeout = setTimeout(
-              () => reject(new Error("RPC request timed out")),
-              15000,
-            );
+            timeout = setTimeout(() => reject(new Error("RPC request timed out")), 25000);
           }),
         ]);
-        rows = all.filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT).slice(0, limit).map((m: any) => ({
-          publicKey: m.publicKey.toBase58(),
-          marketId: m.account.marketId.toString(),
-          name: decodeMarketName(m.account.name),
-          endTs: m.account.endTs.toString(),
-          resolved: m.account.resolved,
-          winningSide: m.account.winningSide,
-          initialPriceBps: m.account.initialPriceBps,
-          source: "onchain",
-        }));
+        rows = all
+          .filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT)
+          .slice(0, limit)
+          .map((m: any) => ({
+            publicKey: m.publicKey.toBase58(),
+            marketId: m.account.marketId.toString(),
+            name: decodeMarketName(m.account.name),
+            endTs: m.account.endTs.toString(),
+            resolved: m.account.resolved,
+            winningSide: m.account.winningSide,
+            initialPriceBps: m.account.initialPriceBps,
+            source: "onchain" as const,
+          }));
       }
       if (mounted.current) {
         setMarkets(rows);

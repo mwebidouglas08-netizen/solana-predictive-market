@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletConnect } from "@/components/wallet-connect";
 import Link from "next/link";
 import {
   AccountLayout,
@@ -159,7 +159,7 @@ export default function PortfolioPage() {
             positions. Your assets stay yours. No sign-up, no custody.
           </p>
           <div className="flex justify-center">
-            <WalletMultiButton />
+            <WalletConnect />
           </div>
           <Link href="/learn" className="quiet-button mt-5">
             New here? Start with the guide <Icon name="arrow" size={13} />

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletConnect } from "./wallet-connect";
 import { PublicKey } from "@solana/web3.js";
 import { BN } from "@anchor-lang/core";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -586,7 +586,7 @@ export function TradePanel({
             <div className="mt-5">
               {!wallet.connected ? (
                 <div className="flex justify-center">
-                  <WalletMultiButton />
+                  <WalletConnect />
                 </div>
               ) : (
                 <button

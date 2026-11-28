@@ -1,5 +1,5 @@
 "use client";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletConnect } from "./wallet-connect";
 import { Icon } from "./icon";
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -202,7 +202,7 @@ export function CreateMarketPanel({
             <span className="small-muted">
               Connect your wallet to create this market.
             </span>
-            <WalletMultiButton />
+            <WalletConnect />
           </div>
         )}
       </fieldset>
