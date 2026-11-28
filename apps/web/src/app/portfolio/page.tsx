@@ -8,6 +8,7 @@ import {
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
+import { COLLATERAL_MINT } from "@/lib/config";
 import { readClient } from "@/lib/pmamm";
 import { TxHistoryPanel } from "@/components/tx-history-panel";
 import { Icon } from "@/components/icon";
@@ -50,7 +51,7 @@ export default function PortfolioPage() {
     try {
       const work = async () => {
         const rc = readClient(connection);
-        const markets = await rc.fetchAllMarkets(443);
+        const markets = (await rc.fetchAllMarkets(443)).filter(m => m.account.collateralMint.toBase58() === COLLATERAL_MINT);
         const publicKey = new PublicKey(owner);
         const out: Position[] = [];
         // Bound concurrency to avoid a burst of per-market RPC requests.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toRawUsdc, parseAmount } from "../../apps/web/src/lib/pmamm";
+import { toRawUsdc, parseAmount, assertDevnetConnection } from "../../apps/web/src/lib/pmamm";
 
 test("USDC amounts preserve six-decimal token precision", () => {
   assert.equal(toRawUsdc(0.000001), 1);
@@ -23,4 +23,9 @@ test("empty, nonnumeric and nonpositive order inputs are rejected", () => {
     assert.throws(() => parseAmount(invalid));
   }
   assert.equal(parseAmount("1.25"), 1.25);
+});
+
+test("signing guard accepts only the actual devnet genesis hash", async () => {
+  await assert.doesNotReject(assertDevnetConnection({ getGenesisHash: async () => "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" }));
+  await assert.rejects(assertDevnetConnection({ getGenesisHash: async () => "mainnet-or-another-cluster" }), /not Solana devnet/);
 });

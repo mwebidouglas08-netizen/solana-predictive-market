@@ -6,6 +6,8 @@ import { PublicKey } from "@solana/web3.js";
 import { BN } from "@anchor-lang/core";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import {
+  assertDevnetConnection,
+  assertSupportedCollateral,
   computeMarketState,
   fetchWalletBalances,
   parseAmount,
@@ -87,6 +89,7 @@ export function TradePanel({
       ]);
       if (id !== version.current) return;
       if (!m) throw new Error("Market not found");
+      assertSupportedCollateral(m);
       setMarket(m);
       setUpdatedAt(new Date());
       if (owner) {
@@ -201,6 +204,8 @@ export function TradePanel({
           "Trading has ended. Refresh the market to review settlement options.",
         );
       }
+      await assertDevnetConnection(connection);
+      assertSupportedCollateral(market);
       const sc = signerClient(connection, wallet as any);
       const pk = new PublicKey(marketPda);
       const amt =
