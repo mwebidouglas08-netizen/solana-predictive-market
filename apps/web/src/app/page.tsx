@@ -9,6 +9,7 @@ export default function Home() {
   const { markets, loading, error, refresh, updatedAt } = useMarkets(200);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("ending");
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [storageNote, setStorageNote] = useState("");
@@ -29,15 +30,25 @@ export default function Home() {
     (m) => marketStatus(m, now || Date.now()) === "active",
   ).length;
   const resolved = markets.filter((m) => m.resolved).length;
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of markets) {
+      const c = (m.meta?.category || m.meta?.region || "world").toLowerCase();
+      counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return ["all", ...Array.from(counts.entries()).sort((a,b)=>b[1]-a[1]).map(([c])=>c)];
+  }, [markets]);
   const visible = useMemo(
     () =>
       markets
         .filter((m) => {
-          const match = `${m.name || ""} ${m.marketId} ${m.publicKey}`
+          const cat = (m.meta?.category || m.meta?.region || "world").toLowerCase();
+          const match = `${m.name || ""} ${m.marketId} ${m.publicKey} ${cat}`
             .toLowerCase()
             .includes(query.toLowerCase());
           return (
             match &&
+            (category === "all" || cat === category) &&
             (filter === "all" ||
               (filter === "watchlist"
                 ? watchlist.includes(m.publicKey)
@@ -58,7 +69,7 @@ export default function Home() {
                 })
               : a.initialPriceBps - b.initialPriceBps,
         ),
-    [markets, query, filter, sort, watchlist, now],
+    [markets, query, filter, category, sort, watchlist, now],
   );
   function toggle(address: string) {
     const next = watchlist.includes(address)
@@ -245,7 +256,7 @@ export default function Home() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search markets or address"
+                placeholder="Search markets, region, or address"
                 aria-label="Search markets"
               />
               {query && (
@@ -254,6 +265,9 @@ export default function Home() {
                 </button>
               )}
             </label>
+            <select className="sort-select" value={category} onChange={(e)=>setCategory(e.target.value)} aria-label="Filter by category">
+              {categories.map(c => <option key={c} value={c}>{c === "all" ? "All regions" : c[0].toUpperCase()+c.slice(1)}</option>)}
+            </select>
             <select
               className="sort-select"
               value={sort}
@@ -335,14 +349,14 @@ export default function Home() {
                     className="market-card-title"
                   >
                     <span className="market-overline">
-                      BINARY PREDICTION · #{m.marketId}
+                      {(m.meta?.category || m.meta?.region || "BINARY").toUpperCase()} · #{m.marketId}
                     </span>
-                    <h3>{m.name || `Prediction market #${m.marketId}`}</h3>
+                    <h3>{m.name || m.meta?.question || `Prediction market #${m.marketId}`}</h3>
                   </Link>
                   <div className="seed-label">
                     <span>Initial probability</span>
                     <span>
-                      Seed price · not a live quote{" "}
+                      {m.meta?.source === "polymarket" ? "Real-world sourced" : "Seed price"} · not a live quote{" "}
                       <Icon name="book" size={12} />
                     </span>
                   </div>

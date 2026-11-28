@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createReadOnlyPmAmmClient } from "@prediction-perps/pm-amm-sdk";
-import { COLLATERAL_MINT, PM_AMM_PROGRAM_ID, RPC_URL } from "@/lib/config";
-import { API_URL } from "@/lib/api";
-import { decodeMarketName } from "./market-utils";
+import { PM_AMM_PROGRAM_ID, COLLATERAL_MINT, RPC_URL } from "./config";
+import { decodeMarketName, type MarketMeta } from "./market-utils";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export interface MarketRow {
   publicKey: string;
@@ -13,7 +13,19 @@ export interface MarketRow {
   resolved: boolean;
   winningSide: number;
   initialPriceBps: number;
-  source?: "api" | "onchain";
+  source: "api" | "onchain";
+  meta?: MarketMeta;
+}
+
+let metadataCache: Record<string, MarketMeta> | null = null;
+async function loadMetadata(): Promise<Record<string, MarketMeta>> {
+  if (metadataCache) return metadataCache;
+  try {
+    const res = await fetch("/market-metadata.json", { cache: "force-cache" });
+    if (res.ok) { metadataCache = await res.json(); return metadataCache!; }
+  } catch {}
+  metadataCache = {};
+  return metadataCache;
 }
 export function useMarkets(limit = 100) {
   const [markets, setMarkets] = useState<MarketRow[]>([]);
@@ -31,6 +43,7 @@ export function useMarkets(limit = 100) {
     }
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      const metaMap = await loadMetadata();
       let rows: MarketRow[] = [];
       // Try indexed API first; fall through to on-chain if empty or unavailable.
       try {
@@ -40,16 +53,20 @@ export function useMarkets(limit = 100) {
         });
         if (res.ok) {
           const json = await res.json();
-          rows = (json.markets || []).map((m: any) => ({
-            publicKey: m.market_pda,
-            marketId: String(m.market_id),
-            name: decodeMarketName(m.market_name),
-            endTs: String(Math.floor(new Date(m.end_ts).getTime() / 1000)),
-            resolved: !!m.resolved,
-            winningSide: Number(m.winning_side || 0),
-            initialPriceBps: Number(m.initial_price_bps ?? 5000),
-            source: "api" as const,
-          }));
+          rows = (json.markets || []).map((m: any) => {
+            const pk = m.market_pda;
+            return {
+              publicKey: pk,
+              marketId: String(m.market_id),
+              name: decodeMarketName(m.market_name) || metaMap[pk]?.question || metaMap[pk]?.name,
+              endTs: String(Math.floor(new Date(m.end_ts).getTime() / 1000)),
+              resolved: !!m.resolved,
+              winningSide: Number(m.winning_side || 0),
+              initialPriceBps: Number(m.initial_price_bps ?? 5000),
+              source: "api" as const,
+              meta: metaMap[pk],
+            };
+          });
         }
       } catch {
         /* fall through to on-chain */
@@ -70,19 +87,23 @@ export function useMarkets(limit = 100) {
         rows = all
           .filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT)
           .slice(0, limit)
-          .map((m: any) => ({
-            publicKey: m.publicKey.toBase58(),
-            marketId: m.account.marketId.toString(),
-            name: decodeMarketName(m.account.name),
-            endTs: m.account.endTs.toString(),
-            resolved: m.account.resolved,
-            winningSide: m.account.winningSide,
-            initialPriceBps: m.account.initialPriceBps,
-            source: "onchain" as const,
-          }));
+          .map((m: any) => {
+            const pk = m.publicKey.toBase58();
+            return {
+              publicKey: pk,
+              marketId: m.account.marketId.toString(),
+              name: decodeMarketName(m.account.name) || metaMap[pk]?.question || metaMap[pk]?.name,
+              endTs: m.account.endTs.toString(),
+              resolved: m.account.resolved,
+              winningSide: m.account.winningSide,
+              initialPriceBps: m.account.initialPriceBps,
+              source: "onchain" as const,
+              meta: metaMap[pk],
+            };
+          });
       }
       if (mounted.current) {
-        setMarkets(rows);
+        setMarkets(rows.filter((m) => m.publicKey));
         setUpdatedAt(new Date());
       }
     } catch {

@@ -49,24 +49,26 @@ async function upsertMarkets() {
     const acct: any = m.account;
     const pda = m.publicKey.toBase58();
     const s = computeMarketState(acct);
-    const row = {
-      market_pda: pda,
-      market_id: acct.marketId.toString(),
-      market_name: new TextDecoder().decode(new Uint8Array(acct.name || [])).replace(/\0/g, "").trim() || null,
-      authority: acct.authority.toBase58(),
-      collateral_mint: acct.collateralMint.toBase58(),
-      yes_mint: acct.yesMint.toBase58(),
-      no_mint: acct.noMint.toBase58(),
-      vault: acct.vault.toBase58(),
-      end_ts: new Date(Number(acct.endTs.toString()) * 1000).toISOString(),
-      initial_price_bps: acct.initialPriceBps,
-      resolved: acct.resolved,
-      winning_side: acct.winningSide,
-      updated_at: now,
-    };
-    const { error } = await supabase.from("markets").upsert(row, { onConflict: "market_pda" });
-    if (error) throw error;
-    if (captureSnapshots) {
+      const row = {
+        market_pda: pda,
+        market_id: acct.marketId.toString(),
+        market_name: new TextDecoder().decode(new Uint8Array(acct.name || [])).replace(/\0/g, "").trim() || null,
+        authority: acct.authority.toBase58(),
+        collateral_mint: acct.collateralMint.toBase58(),
+        yes_mint: acct.yesMint.toBase58(),
+        no_mint: acct.noMint.toBase58(),
+        vault: acct.vault.toBase58(),
+        end_ts: new Date(Number(acct.endTs.toString()) * 1000).toISOString(),
+        initial_price_bps: acct.initialPriceBps,
+        resolved: acct.resolved,
+        winning_side: acct.winningSide,
+        updated_at: now,
+      };
+      const { error } = await supabase.from("markets").upsert(row, { onConflict: "market_pda" });
+      if (error) throw error;
+      // Best-effort: preserve existing metadata; only seed source=onchain if missing.
+      await supabase.from("market_metadata").upsert({ market_pda: pda, source: "onchain", updated_at: now }, { onConflict: "market_pda", ignoreDuplicates: true });
+      if (captureSnapshots) {
       const { error: snapErr } = await supabase.from("market_snapshots").insert({
         market_pda: pda, slot, signature: null, yes_price: s.yesPrice, no_price: s.noPrice, reserve_yes: s.x, reserve_no: s.y, l_eff: s.lEff, captured_at: now,
       });

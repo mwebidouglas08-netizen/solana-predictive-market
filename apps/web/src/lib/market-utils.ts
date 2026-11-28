@@ -1,4 +1,14 @@
 export type MarketStatus = "active" | "ended" | "resolved";
+export type MarketMeta = {
+  source?: string;
+  sourceId?: string;
+  category?: string;
+  region?: string;
+  question?: string;
+  name?: string;
+  imageUrl?: string;
+  sourceUrl?: string;
+};
 export function marketStatus(
   market: { resolved: boolean; endTs: string },
   now = Date.now(),
@@ -32,3 +42,4 @@ export function endLabel(endTs: string, now = Date.now()) {
   const hours = Math.ceil(delta / 3600000);
   return hours < 24 ? `Ends in ${hours}h` : `Ends in ${Math.ceil(hours / 24)}d`;
 }
+
