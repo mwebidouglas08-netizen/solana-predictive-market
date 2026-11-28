@@ -36,12 +36,13 @@ export function loadTxHistory(): TxRecord[] {
 
 export function saveTxHistory(records: TxRecord[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEY, JSON.stringify(records.slice(0, MAX)));
+  // A storage quota/privacy error must never turn a confirmed transaction into a failure.
+  try { localStorage.setItem(KEY, JSON.stringify(records.slice(0, MAX))); } catch {}
 }
 
 export function upsertTx(record: TxRecord) {
   const all = loadTxHistory();
-  const idx = all.findIndex((r) => r.signature === record.signature && r.timestamp === record.timestamp);
+  const idx = all.findIndex((r) => r.signature === record.signature);
   const next = idx >= 0 ? all.map((r, i) => (i === idx ? record : r)) : [record, ...all];
   saveTxHistory(next);
   return next;
