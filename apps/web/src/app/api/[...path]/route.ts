@@ -33,8 +33,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
   try {
-    const url = process.env.SUPABASE_URL || SUPABASE_PROJECT_URL;
-    const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || SUPABASE_PUBLISHABLE_KEY;
+    const rawUrl = (process.env.SUPABASE_URL || SUPABASE_PROJECT_URL).trim();
+    const url = rawUrl.replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
+    const key = (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || SUPABASE_PUBLISHABLE_KEY).trim();
     const response = await fetch(`${url}/rest/v1/${table}?${query}`, {
       headers: { apikey: key }, cache: "no-store", signal: AbortSignal.timeout(8000),
     });
