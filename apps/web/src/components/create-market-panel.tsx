@@ -4,7 +4,7 @@ import { Icon } from "./icon";
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { assertDevnetConnection, signerClient, toRawUsdc } from "@/lib/pmamm";
+import { assertDevnetConnection, explainSendError, signerClient, toRawUsdc } from "@/lib/pmamm";
 import { COLLATERAL_MINT, explorerTx } from "@/lib/config";
 import { checkMarketFunding, formatMockUsdc, marketCreationError } from "@/lib/market-funding";
 import { upsertTx } from "@/lib/tx-history";
@@ -67,6 +67,17 @@ export function CreateMarketPanel({
       }
       setStatus("Requesting wallet approval and on-chain confirmation…");
       const sc = signerClient(connection, wallet as any);
+      // Preflight USDC balance when depositing liquidity.
+      if (dep > 0) {
+        const { getAssociatedTokenAddressSync } = await import("@solana/spl-token");
+        const ata = getAssociatedTokenAddressSync(new PublicKey(COLLATERAL_MINT), wallet.publicKey);
+        let bal = 0;
+        try { bal = Number((await connection.getTokenAccountBalance(ata)).value.amount); } catch { bal = 0; }
+        const needed = Math.round(dep * 1_000_000);
+        if (bal < needed) {
+          throw new Error(`Insufficient USDC balance. Needed ${dep} USDC, wallet has ${(bal / 1_000_000).toFixed(6)} USDC. Reduce initial liquidity or fund devnet USDC.`);
+        }
+      }
       const result = await sc.send.createMarket({
         name: trimmed,
         durationSecs: Math.floor(hours * 3600),

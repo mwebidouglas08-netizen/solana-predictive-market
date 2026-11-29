@@ -1,5 +1,5 @@
 "use client";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection, PublicKey, SendTransactionError } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { BN } from "@anchor-lang/core";
 import {
@@ -83,6 +83,23 @@ export function parseAmount(input: string) {
   if (!Number.isFinite(n) || n <= 0)
     throw new Error("Amount must be greater than 0");
   return n;
+}
+
+export async function explainSendError(connection: Connection, e: unknown): Promise<string> {
+  let logs: string[] | undefined;
+  if (e instanceof SendTransactionError) {
+    try { logs = await e.getLogs(connection); } catch {}
+  }
+  const msg = e instanceof Error ? e.message : String(e);
+  const text = [...(logs || []), msg].join("\n");
+  if (/insufficient funds|insufficient lamports|custom program error: 0x1/i.test(text) && /Tokenkeg|insufficient funds/i.test(text)) {
+    return "Insufficient USDC balance for the requested deposit. Reduce the initial liquidity amount or fund your devnet USDC wallet, then retry.";
+  }
+  if (/insufficient funds for rent|Attempt to debit an account but found no record of a prior credit/i.test(text)) {
+    return "Insufficient SOL for transaction fees/rent. Fund your wallet with devnet SOL and retry.";
+  }
+  if (logs?.length) return `${msg}\nLogs:\n${logs.slice(-8).join("\n")}`;
+  return msg;
 }
 
 export async function fetchWalletBalances(
