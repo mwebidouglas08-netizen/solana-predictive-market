@@ -1,0 +1,30 @@
+name: Read-only live devnet checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - '.github/workflows/production-smoke.yml'
+      - 'tests/pm-amm-verification/production-smoke.cjs'
+permissions:
+  contents: read
+jobs:
+  live-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.3'
+      - run: npm install -g pnpm@11.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: node tests/pm-amm-verification/production-smoke.cjs
+        env:
+          LIVE_APP_URL: https://solana-predictive-market-one.vercel.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-read-only-evidence
+          path: test-results/production-smoke.json
+          retention-days: 7

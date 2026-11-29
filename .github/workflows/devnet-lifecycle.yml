@@ -1,0 +1,33 @@
+name: Isolated signed devnet lifecycle
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_test_transactions:
+        description: 'Creates one QA devnet market and uses faucet test assets only. Type yes to authorize.'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  signed-devnet:
+    if: inputs.confirm_test_transactions == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.3'
+      - run: npm install -g pnpm@11.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node tests/pm-amm-verification/devnet-lifecycle.cjs
+        env:
+          CONFIRM_DEVNET_TEST_TRANSACTIONS: 'yes'
+          LIVE_APP_URL: https://solana-predictive-market-one.vercel.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-signed-devnet-evidence
+          path: test-results/devnet-lifecycle.json
+          retention-days: 7

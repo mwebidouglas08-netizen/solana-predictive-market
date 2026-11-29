@@ -111,6 +111,27 @@ create table if not exists public.app_config (
 );
 
 -- =========================
+-- Real-world market metadata
+-- =========================
+create table if not exists public.market_metadata (
+  market_pda text primary key references public.markets(market_pda) on delete cascade,
+  source text not null default 'onchain',
+  source_id text,
+  category text,
+  region text,
+  question text,
+  image_url text,
+  source_url text,
+  tags jsonb not null default '[]'::jsonb,
+  raw jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists market_metadata_category_idx on public.market_metadata(category);
+create index if not exists market_metadata_region_idx on public.market_metadata(region);
+create index if not exists market_metadata_updated_idx on public.market_metadata(updated_at desc);
+
+-- =========================
 -- Updated-at trigger
 -- =========================
 create or replace function public.set_updated_at()
@@ -137,6 +158,10 @@ drop trigger if exists trg_app_config_updated_at on public.app_config;
 create trigger trg_app_config_updated_at before update on public.app_config
 for each row execute function public.set_updated_at();
 
+drop trigger if exists trg_market_metadata_updated_at on public.market_metadata;
+create trigger trg_market_metadata_updated_at before update on public.market_metadata
+for each row execute function public.set_updated_at();
+
 -- =========================
 -- RLS: public read, service-role writes only
 -- =========================
@@ -146,6 +171,7 @@ alter table public.tx_events enable row level security;
 alter table public.positions enable row level security;
 alter table public.indexer_cursors enable row level security;
 alter table public.app_config enable row level security;
+alter table public.market_metadata enable row level security;
 
 drop policy if exists "public read markets" on public.markets;
 create policy "public read markets" on public.markets for select to anon, authenticated using (true);
@@ -162,12 +188,15 @@ create policy "public read positions" on public.positions for select to anon, au
 drop policy if exists "public read app_config" on public.app_config;
 create policy "public read app_config" on public.app_config for select to anon, authenticated using (true);
 
+drop policy if exists "public read market_metadata" on public.market_metadata;
+create policy "public read market_metadata" on public.market_metadata for select to anon, authenticated using (true);
+
 -- indexer_cursors: no public read policy (internal). Service role bypasses RLS.
 
 -- Grants for Supabase API roles
 grant usage on schema public to anon, authenticated, service_role;
-grant select on public.markets, public.market_snapshots, public.tx_events, public.positions, public.app_config to anon, authenticated;
-grant all on public.markets, public.market_snapshots, public.tx_events, public.positions, public.indexer_cursors, public.app_config to service_role;
+grant select on public.markets, public.market_snapshots, public.tx_events, public.positions, public.app_config, public.market_metadata to anon, authenticated;
+grant all on public.markets, public.market_snapshots, public.tx_events, public.positions, public.indexer_cursors, public.app_config, public.market_metadata to service_role;
 grant usage, select on all sequences in schema public to anon, authenticated, service_role;
 
 -- Seed default config
@@ -180,3 +209,10 @@ values
     'cluster', 'devnet'
   ))
 on conflict (key) do update set value = excluded.value, updated_at = now();
+-- Defense in depth: clients only read the public read model. Only the trusted indexer writes.
+revoke all on public.markets, public.market_snapshots, public.tx_events, public.positions, public.indexer_cursors, public.market_metadata from anon, authenticated;
+grant select on public.markets, public.market_snapshots, public.tx_events, public.positions, public.market_metadata to anon, authenticated;
+grant all on public.markets, public.market_snapshots, public.tx_events, public.positions, public.indexer_cursors, public.market_metadata to service_role;
+grant usage, select on sequence public.market_snapshots_id_seq to service_role;
+-- Preserve on-chain questions in the read model for market discovery and search.
+alter table public.markets add column if not exists market_name text;

@@ -1,36 +1,36 @@
 {
   "wallet": "ECNYh6fyFrf2nLZZJ6pghhLdqqwdwGA8V19vSrAo4JTS",
-  "market": "8LRUN4Q8ZqAh8pyRgEVbrdrQYeAned2TsLXTKwbo3fCH",
+  "market": "A3KpvW3TM8i6PmcE6LTai2nv2gasuVK1QjTWqzZrTeBV",
   "results": [
     {
       "name": "createMarket",
       "ok": true,
-      "marketId": 242493551167637,
-      "marketPda": "8LRUN4Q8ZqAh8pyRgEVbrdrQYeAned2TsLXTKwbo3fCH",
-      "signature": "4Fe61SpBnqpjoye1wN5AS2xvv8HhAy5KeogkhdrfnHEi5Y5CHQEEBQ1ChtNr8wESaQH4cxLcDNQj47ieDPA4SCZ3"
+      "marketId": 250213756307588,
+      "marketPda": "A3KpvW3TM8i6PmcE6LTai2nv2gasuVK1QjTWqzZrTeBV",
+      "signature": "5CxcsLwS1ztQu8Re5dnkQw541HZMRNR38zwFp8kjuoxQqwC2mTeecuo2SxM93BMZfn4qRNwgMLFsNDAc6HXL43DU"
     },
     {
       "name": "swapUsdcToYes",
       "ok": true,
-      "signature": "w1m88H2MPSCQikSUV1UQz1pYqTERZ7cEk21ybX7i6JSfSVCFqoNGdnHEfTPcoUWRFdz7JPHRq3DRxdV3M6vjQDF"
+      "signature": "5WgPDcFDWXdkQJ5b9rXHE1b4jiA4uRNvMTq3Gr6kHoNSGDu49tgakrFQLSrnrmhWomwCMdhRgg7XADtRTLKWKTHb"
     },
     {
       "name": "depositLiquidity",
       "ok": true,
-      "signature": "2KqJMb2JiZHRfybJQpFh2hokekUEzf8v12H75N4gSbxoSgFiQ4rgURqZBWwTHoThRt68KCuXijvHBwiv7girLjWc",
-      "lpShares": "375931497587673949392"
+      "signature": "3M9FZw4f8PpNp458GGG8Qd4usvXAcn8ppry5e5xpyG7r627m9zDz1EeMrbh9QSP428m6W2D4vCh5cEFFXRg4Ebp7",
+      "lpShares": "375932411175425975931"
     },
     {
       "name": "withdrawLiquidity",
       "ok": true,
-      "signature": "5zgnek5KwLNz2bu34BHDMbLMt1uZbEeFBjFppNkoFmb5a9Yi6RihBAq1ZiJ6GGgpRfkixxD5XQzsneByXmoY1vuT",
-      "burned": "37593149758767394939",
-      "remaining": "338338347828906554453"
+      "signature": "3WZtUVNUGX8WrZ8rjjekeh7UUc7BRp9G87smPHWTujM1zcBVptP3ssCW7BsbxTRFdjY2QgR7ywTXuheRBgrkVvvg",
+      "burned": "37593241117542597593",
+      "remaining": "338339170057883378338"
     },
     {
       "name": "redeemPair",
       "ok": true,
-      "signature": "4vU1eXjttJ3945yb3RLE7jktZ4iA9YRmT1T98fdkE4efu4K4VQ9QnXqMdTKaEfxJFm6vs8braiCghwjUfpuYyVUC",
+      "signature": "3AbG8ZZ9muWfwdZX3kxEmjCe4ecq2QArUArcgn1LVf4GQUn7Ue6D7grYCbGmtVC7TQL399Uos627QQyJTEDnMzFf",
       "amount": 100000
     },
     {
@@ -42,8 +42,8 @@
     {
       "name": "claimResidualsCheck",
       "ok": true,
-      "signature": "2Wr6q14mUZbvRpQ8BEuVWm2R8pJ4eNyZ7VUCQ6C9q52nZCksCwKNWQk1JbXAZZoLwmdASWaXPc9TTtfEFFT2USo9"
+      "signature": "3SSGniq8wQpJM9KdHodp99NN8GqgXJwmDFyWXtfTpwuHUmP4uEENE9TKEizhZ9KX3Cd8oP7VTSWT3zfmLfTENigS"
     }
   ],
-  "ts": "2026-11-28T17:14:54.493Z"
+  "ts": "2026-11-28T22:41:59.003Z"
 }

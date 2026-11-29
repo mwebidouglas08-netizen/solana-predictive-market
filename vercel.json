@@ -1,5 +1,21 @@
 {
-  "installCommand": "pnpm install",
-  "buildCommand": "pnpm --filter @prediction-perps/web build",
-  "framework": "nextjs"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "apps/web/package.json",
+      "use": "@vercel/next",
+      "config": {
+        "installCommand": "pnpm install --frozen-lockfile",
+        "buildCommand": "pnpm --filter @prediction-perps/web... build"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/apps/web/$1",
+      "continue": true
+    }
+  ]
 }

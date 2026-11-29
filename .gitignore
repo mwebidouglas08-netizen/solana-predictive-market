@@ -37,3 +37,7 @@ target/
 dist/
 .next/
 .vercel/
+
+# Browser test artifacts
+playwright-report/
+test-results/
