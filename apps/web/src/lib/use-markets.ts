@@ -45,7 +45,8 @@ export function useMarkets(limit = 100) {
     try {
       const metaMap = await loadMetadata();
       let rows: MarketRow[] = [];
-      // Try indexed API first; fall through to on-chain if empty or unavailable.
+      let apiError: string | null = null;
+      // Try indexed API first; fall through to on-chain only when API is unavailable.
       try {
         const res = await fetch(`${API_URL}/markets?limit=${limit}`, {
           cache: "no-store",
@@ -67,49 +68,59 @@ export function useMarkets(limit = 100) {
               meta: metaMap[pk],
             };
           });
+        } else {
+          apiError = `Market API unavailable (${res.status})`;
         }
-      } catch {
-        /* fall through to on-chain */
+      } catch (e) {
+        apiError = e instanceof Error ? e.message : "Market API unavailable";
       }
 
       if (rows.length === 0) {
-        const client = createReadOnlyPmAmmClient({
-          rpcUrl: RPC_URL,
-          programId: PM_AMM_PROGRAM_ID,
-          collateralMint: COLLATERAL_MINT,
-        });
-        const all = await Promise.race([
-          client.fetchAllMarkets(443),
-          new Promise<never>((_, reject) => {
-            timeout = setTimeout(() => reject(new Error("RPC request timed out")), 25000);
-          }),
-        ]);
-        rows = all
-          .filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT)
-          .slice(0, limit)
-          .map((m: any) => {
-            const pk = m.publicKey.toBase58();
-            return {
-              publicKey: pk,
-              marketId: m.account.marketId.toString(),
-              name: decodeMarketName(m.account.name) || metaMap[pk]?.question || metaMap[pk]?.name,
-              endTs: m.account.endTs.toString(),
-              resolved: m.account.resolved,
-              winningSide: m.account.winningSide,
-              initialPriceBps: m.account.initialPriceBps,
-              source: "onchain" as const,
-              meta: metaMap[pk],
-            };
+        try {
+          const client = createReadOnlyPmAmmClient({
+            rpcUrl: RPC_URL,
+            programId: PM_AMM_PROGRAM_ID,
+            collateralMint: COLLATERAL_MINT,
           });
+          const all = await Promise.race([
+            client.fetchAllMarkets(443),
+            new Promise<never>((_, reject) => {
+              timeout = setTimeout(() => reject(new Error("RPC request timed out")), 25000);
+            }),
+          ]);
+          rows = all
+            .filter((m: any) => m.account.collateralMint.toBase58() === COLLATERAL_MINT)
+            .slice(0, limit)
+            .map((m: any) => {
+              const pk = m.publicKey.toBase58();
+              return {
+                publicKey: pk,
+                marketId: m.account.marketId.toString(),
+                name: decodeMarketName(m.account.name) || metaMap[pk]?.question || metaMap[pk]?.name,
+                endTs: m.account.endTs.toString(),
+                resolved: m.account.resolved,
+                winningSide: m.account.winningSide,
+                initialPriceBps: m.account.initialPriceBps,
+                source: "onchain" as const,
+                meta: metaMap[pk],
+              };
+            });
+          if (apiError && mounted.current) setError(`Indexed API unavailable; showing on-chain markets. (${apiError})`);
+        } catch (chainErr) {
+          if (apiError) throw new Error(apiError);
+          throw chainErr;
+        }
       }
       if (mounted.current) {
         setMarkets(rows.filter((m) => m.publicKey));
         setUpdatedAt(new Date());
       }
-    } catch {
+    } catch (e) {
       if (mounted.current)
         setError(
-          "We couldn’t reach the market network. Check your connection and try again. Existing results may be out of date.",
+          e instanceof Error && e.message
+            ? `Market data unavailable: ${e.message}`
+            : "We couldn’t reach the market network. Check your connection and try again. Existing results may be out of date.",
         );
     } finally {
       clearTimeout(timeout);
