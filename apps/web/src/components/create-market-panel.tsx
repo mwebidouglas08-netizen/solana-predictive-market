@@ -1,11 +1,12 @@
 "use client";
 import { WalletConnect } from "./wallet-connect";
 import { Icon } from "./icon";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { assertDevnetConnection, signerClient, toRawUsdc } from "@/lib/pmamm";
 import { COLLATERAL_MINT, explorerTx } from "@/lib/config";
+import { checkMarketFunding, formatMockUsdc, marketCreationError } from "@/lib/market-funding";
 import { upsertTx } from "@/lib/tx-history";
 
 export function CreateMarketPanel({
@@ -18,11 +19,20 @@ export function CreateMarketPanel({
   const [name, setName] = useState("");
   const [durationHours, setDurationHours] = useState("24");
   const [initialYesPct, setInitialYesPct] = useState("50");
-  const [depositUsdc, setDepositUsdc] = useState("1");
+  const [depositUsdc, setDepositUsdc] = useState("0");
   const [status, setStatus] = useState("");
   const [tx, setTx] = useState("");
   const [marketPda, setMarketPda] = useState("");
   const [busy, setBusy] = useState(false);
+  const [balanceLabel, setBalanceLabel] = useState("Connect your wallet to check its mock-USDC balance.");
+  useEffect(() => {
+    let active = true;
+    setBalanceLabel(wallet.publicKey ? "Checking mock-USDC balance…" : "Connect your wallet to check its mock-USDC balance.");
+    if (wallet.publicKey) checkMarketFunding(connection, wallet.publicKey, new PublicKey(COLLATERAL_MINT), 0n)
+      .then(({ availableRaw }) => { if (active) setBalanceLabel(`Available: ${formatMockUsdc(availableRaw)} devnet mock USDC`); })
+      .catch(() => { if (active) setBalanceLabel("Balance unavailable. A deposit requires a fresh successful RPC balance check."); });
+    return () => { active = false; };
+  }, [connection, wallet.publicKey]);
 
   async function run() {
     try {
@@ -38,7 +48,7 @@ export function CreateMarketPanel({
       if (!Number.isFinite(pct) || pct < 1 || pct > 99)
         throw new Error("Initial YES % must be 1-99");
       const dep = Number(depositUsdc);
-      if (!Number.isFinite(dep) || dep < 0)
+      if (!depositUsdc.trim() || !Number.isFinite(dep) || dep < 0)
         throw new Error("Deposit must be >= 0");
 
       if (dep > 0) toRawUsdc(dep);
@@ -46,10 +56,16 @@ export function CreateMarketPanel({
         throw new Error("Duration is too large");
 
       setBusy(true);
-      setStatus("Submitting createMarket transaction...");
+      setStatus("Checking devnet and funding before requesting wallet approval…");
       setTx("");
       setMarketPda("");
       await assertDevnetConnection(connection);
+      // Recheck immediately before signing; never trust a stale displayed balance.
+      if (dep > 0) {
+        const funding = await checkMarketFunding(connection, wallet.publicKey, new PublicKey(COLLATERAL_MINT), BigInt(toRawUsdc(dep)));
+        setBalanceLabel(`Available: ${formatMockUsdc(funding.availableRaw)} devnet mock USDC`);
+      }
+      setStatus("Requesting wallet approval and on-chain confirmation…");
       const sc = signerClient(connection, wallet as any);
       const result = await sc.send.createMarket({
         name: trimmed,
@@ -71,7 +87,7 @@ export function CreateMarketPanel({
       });
       onCreated?.(result.marketPda);
     } catch (e: any) {
-      setStatus(e?.message || String(e));
+      setStatus(await marketCreationError(e, connection));
     } finally {
       setBusy(false);
     }
@@ -167,8 +183,11 @@ export function CreateMarketPanel({
               <span>USDC</span>
             </div>
             <small>
-              Devnet mock USDC, up to 6 decimal places. You also need devnet SOL
-              for network fees.
+              {balanceLabel}. Deposits use only the configured devnet mock-USDC mint, up to 6 decimal places. SOL pays rent and fees separately.
+            </small>
+            <small>Collateral mint: <code style={{ overflowWrap: "anywhere" }}>{COLLATERAL_MINT}</code></small>
+            <small>
+              Set 0 to create without a token deposit. An unfunded market has no trading liquidity until liquidity is added. A positive deposit and market creation execute atomically; an unfunded deposit will reject the entire transaction.
             </small>
           </label>
         </div>
