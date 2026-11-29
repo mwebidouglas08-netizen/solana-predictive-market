@@ -11,7 +11,7 @@ import {
   createDefaultWalletNotFoundHandler,
 } from "@solana-mobile/wallet-adapter-mobile";
 import { clusterApiUrl } from "@solana/web3.js";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "@solana/wallet-adapter-react-ui/styles.css";
 
 const MWA_CHAIN = "solana:devnet" as const;
@@ -19,11 +19,13 @@ const MWA_CHAIN = "solana:devnet" as const;
 export function Providers({ children }: { children: React.ReactNode }) {
   const network = WalletAdapterNetwork.Devnet;
   const endpoint = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(network);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const wallets = useMemo(() => {
     const uri = typeof window !== "undefined" ? window.location.origin : "https://solana-predictive-market-one.vercel.app";
     const adapters: any[] = [];
-    const isMobile = typeof window !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
+    const isAndroid = mounted && /android/i.test(navigator.userAgent);
+    if (isAndroid) {
       adapters.push(
         new SolanaMobileWalletAdapter({
           addressSelector: createDefaultAddressSelector(),
@@ -37,7 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     adapters.push(new PhantomWalletAdapter());
     adapters.push(new SolflareWalletAdapter({ network }));
     return adapters;
-  }, [network]);
+  }, [mounted, network]);
   const onError = useCallback((error: unknown) => {
     const msg = error instanceof Error ? error.message : String(error);
     console.error("[wallet]", msg, error);
