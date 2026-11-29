@@ -1,12 +1,18 @@
 "use client";
+import { WalletConnect } from "./wallet-connect";
+import { Icon } from "./icon";
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
-import { signerClient } from "@/lib/pmamm";
+import { assertDevnetConnection, signerClient, toRawUsdc } from "@/lib/pmamm";
 import { COLLATERAL_MINT, explorerTx } from "@/lib/config";
 import { upsertTx } from "@/lib/tx-history";
 
-export function CreateMarketPanel({ onCreated }: { onCreated?: (marketPda: string) => void }) {
+export function CreateMarketPanel({
+  onCreated,
+}: {
+  onCreated?: (marketPda: string) => void;
+}) {
   const { connection } = useConnection();
   const wallet = useWallet();
   const [name, setName] = useState("");
@@ -20,19 +26,30 @@ export function CreateMarketPanel({ onCreated }: { onCreated?: (marketPda: strin
 
   async function run() {
     try {
-      if (!wallet.publicKey || !wallet.signTransaction) throw new Error("Connect wallet to create market");
+      if (!wallet.publicKey || !wallet.signTransaction)
+        throw new Error("Connect wallet to create market");
       const trimmed = name.trim();
-      if (trimmed.length < 1 || trimmed.length > 64) throw new Error("Market name must be 1-64 chars");
+      if (trimmed.length < 1 || new TextEncoder().encode(trimmed).length > 64)
+        throw new Error("Market name must be 1-64 UTF-8 bytes");
       const hours = Number(durationHours);
-      if (!Number.isFinite(hours) || hours < 1) throw new Error("Duration must be >= 1 hour");
+      if (!Number.isFinite(hours) || hours < 1)
+        throw new Error("Duration must be >= 1 hour");
       const pct = Number(initialYesPct);
-      if (!Number.isFinite(pct) || pct < 1 || pct > 99) throw new Error("Initial YES % must be 1-99");
+      if (!Number.isFinite(pct) || pct < 1 || pct > 99)
+        throw new Error("Initial YES % must be 1-99");
       const dep = Number(depositUsdc);
-      if (!Number.isFinite(dep) || dep < 0) throw new Error("Deposit must be >= 0");
+      if (!Number.isFinite(dep) || dep < 0)
+        throw new Error("Deposit must be >= 0");
+
+      if (dep > 0) toRawUsdc(dep);
+      if (!Number.isSafeInteger(Math.floor(hours * 3600)))
+        throw new Error("Duration is too large");
 
       setBusy(true);
       setStatus("Submitting createMarket transaction...");
-      setTx(""); setMarketPda("");
+      setTx("");
+      setMarketPda("");
+      await assertDevnetConnection(connection);
       const sc = signerClient(connection, wallet as any);
       const result = await sc.send.createMarket({
         name: trimmed,
@@ -44,7 +61,14 @@ export function CreateMarketPanel({ onCreated }: { onCreated?: (marketPda: strin
       setTx(result.signature);
       setMarketPda(result.marketPda);
       setStatus("Market created on-chain");
-      upsertTx({ signature: result.signature, action: "createMarket", market: result.marketPda, amount: dep > 0 ? String(dep) : undefined, status: "confirmed", timestamp: Date.now() });
+      upsertTx({
+        signature: result.signature,
+        action: "createMarket",
+        market: result.marketPda,
+        amount: dep > 0 ? String(dep) : undefined,
+        status: "confirmed",
+        timestamp: Date.now(),
+      });
       onCreated?.(result.marketPda);
     } catch (e: any) {
       setStatus(e?.message || String(e));
@@ -54,27 +78,161 @@ export function CreateMarketPanel({ onCreated }: { onCreated?: (marketPda: strin
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-panel p-5">
-      <h2 className="mb-3 text-lg font-semibold">Create pm-AMM Market</h2>
-      <p className="mb-4 text-sm text-slate-400">Creates a real $PREDICT market on devnet with wallet signature. Uses official SDK createMarket flow.</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="grid gap-1 text-sm">Market name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} className="rounded bg-slate-900 p-2" placeholder="Will BTC be above $100k?" />
-        </label>
-        <label className="grid gap-1 text-sm">Duration (hours)
-          <input value={durationHours} onChange={(e) => setDurationHours(e.target.value)} className="rounded bg-slate-900 p-2" inputMode="decimal" />
-        </label>
-        <label className="grid gap-1 text-sm">Initial YES %
-          <input value={initialYesPct} onChange={(e) => setInitialYesPct(e.target.value)} className="rounded bg-slate-900 p-2" inputMode="decimal" />
-        </label>
-        <label className="grid gap-1 text-sm">Initial liquidity (USDC, optional)
-          <input value={depositUsdc} onChange={(e) => setDepositUsdc(e.target.value)} className="rounded bg-slate-900 p-2" inputMode="decimal" />
-        </label>
+    <form
+      className="surface"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run();
+      }}
+    >
+      <div className="panel-heading">
+        <div>
+          <h2>Make room for a new possibility.</h2>
+          <p>Create a binary prediction market on Solana devnet.</p>
+        </div>
+        <Icon name="plus" />
       </div>
-      <button onClick={run} disabled={!wallet.connected || busy} className="mt-4 rounded bg-accent px-4 py-2 font-medium text-slate-950 disabled:opacity-50">{busy ? "Creating..." : "Create market on-chain"}</button>
-      {status && <div className="mt-3 text-sm text-slate-300 break-all">{status}</div>}
-      {marketPda && <div className="mt-2 text-sm text-slate-300 break-all">Market PDA: <a className="underline" href={`/market/${marketPda}`}>{marketPda}</a></div>}
-      {tx && <a className="mt-2 inline-block text-sm underline" href={explorerTx(tx)} target="_blank" rel="noreferrer">View tx on Explorer</a>}
-    </div>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <div className="form-section">
+          <h3 className="form-section-title">
+            <span>01</span>Define your market
+          </h3>
+          <label className="form-field">
+            Market question
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={64}
+              className="form-input"
+              placeholder="Will SOL reach $250 by the end of the month?"
+            />
+            <small>
+              Be specific. Use a verifiable question with a clear yes or no
+              outcome. Maximum 64 UTF-8 bytes.
+            </small>
+          </label>
+        </div>
+        <div className="form-section">
+          <h3 className="form-section-title">
+            <span>02</span>Set the parameters
+          </h3>
+          <div className="form-grid">
+            <label className="form-field">
+              Trading duration
+              <div className="field-suffix">
+                <input
+                  required
+                  value={durationHours}
+                  onChange={(e) => setDurationHours(e.target.value)}
+                  className="form-input"
+                  inputMode="decimal"
+                />
+                <span>hours</span>
+              </div>
+              <small>Trading ends after this duration. Minimum 1 hour.</small>
+            </label>
+            <label className="form-field">
+              Initial YES probability
+              <div className="field-suffix">
+                <input
+                  required
+                  value={initialYesPct}
+                  onChange={(e) => setInitialYesPct(e.target.value)}
+                  className="form-input"
+                  inputMode="decimal"
+                />
+                <span>% YES</span>
+              </div>
+              <small>
+                Between 1% and 99%. Sets the initial price, not a guarantee.
+              </small>
+            </label>
+          </div>
+        </div>
+        <div className="form-section">
+          <h3 className="form-section-title">
+            <span>03</span>Provide initial liquidity
+          </h3>
+          <label className="form-field">
+            Starting liquidity <span className="small-muted">Optional</span>
+            <div className="field-suffix">
+              <input
+                required
+                value={depositUsdc}
+                onChange={(e) => setDepositUsdc(e.target.value)}
+                className="form-input"
+                inputMode="decimal"
+              />
+              <span>USDC</span>
+            </div>
+            <small>
+              Devnet mock USDC, up to 6 decimal places. You also need devnet SOL
+              for network fees.
+            </small>
+          </label>
+        </div>
+        <div className="info-box amber">
+          <Icon name="shield" size={18} />
+          <span>
+            The connected wallet becomes the market authority. Make sure you
+            understand the program’s resolution rules. Creating a market does
+            not establish an independent oracle or a resolution service.
+          </span>
+        </div>
+        {wallet.connected ? (
+          <button
+            type="submit"
+            disabled={busy}
+            className="button button-primary mt-5 w-full"
+          >
+            {busy ? (
+              <>
+                <Icon name="refresh" className="spin" size={16} />
+                Awaiting wallet & confirmation…
+              </>
+            ) : (
+              <>
+                Create market on-chain <Icon name="arrow" size={16} />
+              </>
+            )}
+          </button>
+        ) : (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <span className="small-muted">
+              Connect your wallet to create this market.
+            </span>
+            <WalletConnect />
+          </div>
+        )}
+      </fieldset>
+      {status && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`status-message ${marketPda ? "success" : busy ? "" : "error"}`}
+        >
+          {status}
+        </div>
+      )}
+      {marketPda && (
+        <a
+          className="button button-outline mt-3 w-full"
+          href={`/market/${marketPda}`}
+        >
+          Open your market <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {tx && (
+        <a
+          className="quiet-button mt-3"
+          href={explorerTx(tx)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View transaction on Solana Explorer <Icon name="external" size={13} />
+        </a>
+      )}
+    </form>
   );
 }

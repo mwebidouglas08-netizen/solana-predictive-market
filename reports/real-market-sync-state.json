@@ -1,0 +1,167 @@
+{
+  "created": {
+    "0xa467b14d51f01b957109d9cbb1d6c124fab2a089d52ed8f471d23c2812e743b7": {
+      "name": "Xi Jinping out before 2027?",
+      "marketPda": "74zfqqP7TWvPume3TKbKVfqvHEeXNo4WFmnKMKykNnfR",
+      "signature": "5ZJD989LR6vEm5b3iWwVmKtZEwiy7ishJvfhyFsxsrkYuFK2f9bgtcbDtxc27grJw1nk5uhmMbmGK3qjruQHP3LV",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Xi Jinping out before 2027?",
+      "ts": "2026-11-28T23:13:30.196Z"
+    },
+    "0x0f49db97f71c68b1e42a6d16e3de93d85dbf7d4148e3f018eb79e88554be9f75": {
+      "name": "Will Gavin Newsom win the 2028 Democratic presidential nominatio",
+      "marketPda": "HmxkU9GXMZvTcDpm2hgnYRW3StJgqDVddikvCzWRdzHd",
+      "signature": "2JAEtv3im9UFhceRayiXkadfAu94Jb43rm7FXBjwm2Wgo9czkWKLesp5vctKN3nuD2MGc7cpra8K1Gs4NuTQRdTj",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Gavin Newsom win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:13:32.491Z"
+    },
+    "0xe6bcc2f1dd025ce5e1833190f7c60a71171c94f805df55b9ab0ded695ec93565": {
+      "name": "Will Alexandria Ocasio-Cortez win the 2028 Democratic presidenti",
+      "marketPda": "3wW37bDRXWWPk9L6aeMU4JjAtVbaYJxBmLUMYBKmsGwU",
+      "signature": "3HqfRB1XedW8SaAAKb7X6a2UtKpn6ond1HX1i7UG6C8p3bwUPSsuvjurNSkL4uemB16CynrcyYEnPww6Sc66o2Jk",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Alexandria Ocasio-Cortez win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:13:34.414Z"
+    },
+    "0x4c325469d9b516ef4e6b8f73a81a12607dec075e3c2fd454f91765aaeafc4760": {
+      "name": "Will Pete Buttigieg win the 2028 Democratic presidential nominat",
+      "marketPda": "Hgz5NpMgPtQXSN9iEJr1Ctn7u7mCRvKzbXGkSnPAmwCR",
+      "signature": "vFHxjapGy1VQXbDSTFnstZ5ivzuacCzdeafvzUtwENEAZpZptTUBLDxDJN6Ujm1PMGyexuMfWjSbKpTNjvCuvxt",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Pete Buttigieg win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:16.914Z"
+    },
+    "0xd65891729ce093cc12236856837eba1a0872fc7998fd4294c21346f7db68079c": {
+      "name": "Will Josh Shapiro win the 2028 Democratic presidential nominatio",
+      "marketPda": "EpahKpD72gQTtNaR7briaJ7Xp7q44MJ7f7oiX9qBDnak",
+      "signature": "3DX3rABiZUWjuu1GF6sUSugn2VCUZTg7vGPhZizjALRqd3RNFREZtzaTwZ6c3TT5dP25mywnm8CiaXt5f9cXTcdV",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Josh Shapiro win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:18.804Z"
+    },
+    "0x61d9486c0f7e14ed98f3b177b6adcb3cd45646c92e8bbfbf209789b86472d4b6": {
+      "name": "Will Wes Moore win the 2028 Democratic presidential nomination?",
+      "marketPda": "9skpyeuK3bDEryS6HY9YS6taFT2Bj9SAK6hcfTkzx9h4",
+      "signature": "5i3wVAfCc59S3SSUv7NdmgZyrw4RBVQnaPnTxncV8LQFmJsEEr7F1iqrkspvfqAqsvxaC9JLVB4VF2Pq4niyCAYj",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Wes Moore win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:20.585Z"
+    },
+    "0xc8f1cf5d4f26e0fd9c8fe89f2a7b3263b902cf14fde7bfccef525753bb492e47": {
+      "name": "Will Stephen A. Smith win the 2028 Democratic presidential nomin",
+      "marketPda": "DdhXmSxgYZhGuh3333Y4YRFhtGuwuvHbKYfYGEuckgn8",
+      "signature": "4T6wqqJ1QJNCHUCTZN4m2sM1SVUvbVEzHCV8SsCp1R1eQXKT4DnivRbRvC295Xf4Vwe2FNrykyKno1KMnYqiDzi7",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Stephen A. Smith win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:22.360Z"
+    },
+    "0x909659c9436228e2be56d5582ba6188166f2f8bf3c596335512c8f2e380d01ec": {
+      "name": "Will Kamala Harris win the 2028 Democratic presidential nominati",
+      "marketPda": "GhfCUPd5Tchtnx2nfTPNT5xd8qJ9WKbLTW229UR5oGvN",
+      "signature": "5nUgbTjtJ1xCwC9DSmmcBbpc9FDRdfbc2D9TU1ZJNX5y9ABdWvnFK94LU1ZiVXiXKErKv4avtJJJ3RfbSqZkaF4F",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Kamala Harris win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:25.963Z"
+    },
+    "0xe39adea057926dc197fe30a441f57a340b2a232d5a687010f78bba9b6e02620f": {
+      "name": "Will Gretchen Whitmer win the 2028 Democratic presidential nomin",
+      "marketPda": "6RxqScmYPpU6ovtEAfki6pA4gAfx479GCN2fM3Hru2qg",
+      "signature": "5hPqaGUvq1GQM5hTYQYqgPztQT6aqJ3fe2uNFpGPv9dro6UNrEVCV4Bt7C3ma3YanYmtuaqndmsZ8pyxpakXwC7t",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Gretchen Whitmer win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:28.083Z"
+    },
+    "0x1d519b87999e3d4e90e1e8f57b5eee73a0ba488ff3fdb70867f294733aba84a9": {
+      "name": "Will Andy Beshear win the 2028 Democratic presidential nominatio",
+      "marketPda": "ARfCkmtFLF4i1zzv8v31Zg5Qnvb7xLrvXaTi62uyHEWr",
+      "signature": "2iM6oPU2REP9LAxay2J24kKzTuMNp71ym7hb4p5dQNuov6qLu9wpSF6EuURxhPMEEkEQu7efvz2gDo1CJFrRij3Z",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Andy Beshear win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:30.572Z"
+    },
+    "0x74dba1ce1ae9dd535414e85f2d9ab5ea32c0fb1acc9b7130b67e6d91217e24e1": {
+      "name": "Will Jon Ossoff win the 2028 Democratic presidential nomination?",
+      "marketPda": "5D12EHE4Y69kPgXXd19TDScC2KSeqWZjbGy8qEg5RKkj",
+      "signature": "4qyEoBtz2PUrh6SqGV7b5o3DpEYbj8NBYaKDLFjMSya8icvyF6sH9nFmHkQJiwdeTSPvFPzcQMn2JxnXsgDuMRPC",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Jon Ossoff win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:33.376Z"
+    },
+    "0x9d4f94f82de9d13ff1d3318639ab9000ee2533949e525343156f374fb00bd9b1": {
+      "name": "Will Mark Cuban win the 2028 Democratic presidential nomination?",
+      "marketPda": "BKfQfoqd8SfoeZayDBfPuJ3iuXmNwcFaWsSE6JKkc9Mi",
+      "signature": "4kdhV9hytLqpvvrHKAncrHGjCcRSuxfUhLGoDQps3j3bm5nkQErUuWFwc4gzsrqw4cYsM3K8acgJcYLAhJxDWUiH",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Mark Cuban win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:35.157Z"
+    },
+    "0xe883f2fda25a605a184bb5fe583afce6cc21ea0b348b6a3728ec3067553c548d": {
+      "name": "Will J.B. Pritzker win the 2028 Democratic presidential nominati",
+      "marketPda": "AE79FMvn6YLX7nNyWjbkcr6Rp3jAigJBb8TF4XyKt3Pu",
+      "signature": "4TpZHwpswVrsWS9XyJGxBRELESVKShC8RRuwr2i1vPyPpFWUjK7zDFV1AWxmSCA8HFzKxJ24sEP4hwbFYzuQr9of",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will J.B. Pritzker win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:38.038Z"
+    },
+    "0xdce84960dce38aa4a5800a5eba7c9ac34d2ce49ba9d44c42572c472d468af264": {
+      "name": "Will Raphael Warnock win the 2028 Democratic presidential nomina",
+      "marketPda": "AVwDfqTPDxBeKGAAvSRHVWUDoKqi3aUF8N8hembLn2kn",
+      "signature": "4EJyouFAojHFdEDLP8dWPGXrvg2ZoYhAPP3n8T7it9kV5CffLhZQZwzMbrYxSosEvym6fqZjZDwBYigBCgVEe1fK",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Raphael Warnock win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:40.021Z"
+    },
+    "0x1970bcce75e3674660917ae4685b433a9b1e0152d810a8d7c346dfd5e00694c2": {
+      "name": "Will Cory Booker win the 2028 Democratic presidential nomination",
+      "marketPda": "BqLcn2qmHRoLFRzLbfe8Pf3yysPPJyTt1wkCGbYNJHD5",
+      "signature": "358VLmsMzUJjH3umfZvxduk4G8ALeAdJXfvA2oH1c4odu5ShAXhQnXueU6AgpxzBepptNNN1Zu4iNuJgMSBAgMgv",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Cory Booker win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:42.231Z"
+    },
+    "0x3265b10daeb30dbcc3214bd02e488551d0a5d3028392f4152e4750b943fbfc91": {
+      "name": "Will Tim Walz win the 2028 Democratic presidential nomination?",
+      "marketPda": "BhnKzhtXvP5SkooV65qbgmjT4x9Egsnpog5p9eFGUaXt",
+      "signature": "4XNE8csb535KRPPDzDK5qsYo9HBTwic4hyMVaF6zcXZKKTbRrrGqcfhPMFMyLHBjAEUkAmh2cbzXjZATMzs5RhDw",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Tim Walz win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:43.747Z"
+    },
+    "0x3e218c99a1335641b3a5ee6c887521d19b0c28fddd6b99c254a07968e35c0b1b": {
+      "name": "Will Michelle Obama win the 2028 Democratic presidential nominat",
+      "marketPda": "6joneucSHAXe6YKEjD8cgBEw6xzEvzHAKJgbxn3qvaQA",
+      "signature": "4m9u52BWLpYvpn6VF69B21PtbudyU9ft5ayfPAx1ZWesRvdL8EH6QXKyigfK7UW83jy5qrRZLcBNKB1pefWzAujZ",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Michelle Obama win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:45.522Z"
+    },
+    "0x36db77c539bcc8c7bf0686c1b99f30c5a5eed1f53d3b3a27a071550c81f83701": {
+      "name": "Will Mark Kelly win the 2028 Democratic presidential nomination?",
+      "marketPda": "6KVNrpu5gaAMLnYjhz2NyC3SvRfm1SDi4mdFqcwE5aPi",
+      "signature": "2FNsgbNUuhu1efVK467pCccaR6mjGZMfCKV9LaHBMVRgyYr9EjMyoPNtDfuVcKyttTdXKBjkhKbfj91bqu359H5b",
+      "region": "kenya",
+      "source": "polymarket",
+      "question": "Will Mark Kelly win the 2028 Democratic presidential nomination?",
+      "ts": "2026-11-28T23:19:47.167Z"
+    }
+  },
+  "skipped": {}
+}
