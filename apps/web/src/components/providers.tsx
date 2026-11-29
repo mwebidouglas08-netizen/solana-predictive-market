@@ -17,6 +17,7 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 const MWA_CHAIN = "solana:devnet" as const;
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [walletError, setWalletError] = useState("");
   const network = WalletAdapterNetwork.Devnet;
   const endpoint = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(network);
   const [mounted, setMounted] = useState(false);
@@ -42,12 +43,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [mounted, network]);
   const onError = useCallback((error: unknown) => {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error("[wallet]", msg, error);
+    setWalletError(msg || "Wallet refused or could not open. Try a different wallet connection option.");
+    console.error("[wallet]", msg);
   }, []);
   return (
     <ConnectionProvider endpoint={endpoint}>
       <WalletProvider wallets={wallets} autoConnect onError={onError}>
-        <WalletModalProvider>{children}</WalletModalProvider>
+        <WalletModalProvider>{walletError && <div role="alert" className="wallet-error">Wallet connection: {walletError} <button onClick={() => setWalletError("")}>Dismiss</button></div>}{children}</WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
   );
