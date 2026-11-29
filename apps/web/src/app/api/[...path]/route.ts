@@ -18,7 +18,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   if (path.length === 1 && path[0] === "health") {
     table = "markets"; field = "health"; query.set("select", "market_pda"); query.set("limit", "1");
   } else if (path.length === 1 && path[0] === "markets") {
-    table = "markets"; field = "markets"; query.set("select", "*,market_metadata(*)"); query.set("collateral_mint", `eq.${COLLATERAL_MINT}`); query.set("order", "updated_at.desc");
+    table = "markets"; field = "markets";
+    query.set("select", "market_pda,market_id,market_name,authority,collateral_mint,yes_mint,no_mint,vault,end_ts,initial_price_bps,resolved,winning_side,updated_at");
+    query.set("collateral_mint", `eq.${COLLATERAL_MINT}`);
+    query.set("order", "updated_at.desc");
     const resolved = request.nextUrl.searchParams.get("resolved");
     if (resolved !== null) {
       if (!["true", "false"].includes(resolved)) return NextResponse.json({ error: "invalid resolved filter" }, { status: 400 });

@@ -43,7 +43,6 @@ export function useMarkets(limit = 100) {
     }
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const metaMap = await loadMetadata();
       let rows: MarketRow[] = [];
       let apiError: string | null = null;
       // Try indexed API first; fall through to on-chain only when API is unavailable.
@@ -59,15 +58,27 @@ export function useMarkets(limit = 100) {
             return {
               publicKey: pk,
               marketId: String(m.market_id),
-              name: decodeMarketName(m.market_name) || metaMap[pk]?.question || metaMap[pk]?.name,
+              name: decodeMarketName(m.market_name),
               endTs: String(Math.floor(new Date(m.end_ts).getTime() / 1000)),
               resolved: !!m.resolved,
               winningSide: Number(m.winning_side || 0),
               initialPriceBps: Number(m.initial_price_bps ?? 5000),
               source: "api" as const,
-              meta: metaMap[pk],
             };
           });
+          if (mounted.current) {
+            setMarkets(rows.filter((m) => m.publicKey));
+            setUpdatedAt(new Date());
+            setLoading(false);
+            // Load optional metadata in background; do not block first render.
+            void loadMetadata().then((metaMap) => {
+              if (!mounted.current || !Object.keys(metaMap).length) return;
+              setMarkets((prev) => prev.map((r) => {
+                const meta = metaMap[r.publicKey];
+                return meta ? { ...r, meta, name: r.name || meta.question || meta.name } : r;
+              }));
+            });
+          }
         } else {
           apiError = `Market API unavailable (${res.status})`;
         }
@@ -76,6 +87,7 @@ export function useMarkets(limit = 100) {
       }
 
       if (rows.length === 0) {
+        const metaMap = await loadMetadata().catch(() => ({} as Record<string, MarketMeta>));
         try {
           const client = createReadOnlyPmAmmClient({
             rpcUrl: RPC_URL,
@@ -93,16 +105,17 @@ export function useMarkets(limit = 100) {
             .slice(0, limit)
             .map((m: any) => {
               const pk = m.publicKey.toBase58();
+              const meta = metaMap[pk];
               return {
                 publicKey: pk,
                 marketId: m.account.marketId.toString(),
-                name: decodeMarketName(m.account.name) || metaMap[pk]?.question || metaMap[pk]?.name,
+                name: decodeMarketName(m.account.name) || meta?.question || meta?.name,
                 endTs: m.account.endTs.toString(),
                 resolved: m.account.resolved,
                 winningSide: m.account.winningSide,
                 initialPriceBps: m.account.initialPriceBps,
                 source: "onchain" as const,
-                meta: metaMap[pk],
+                meta,
               };
             });
           if (apiError && mounted.current) setError(`Indexed API unavailable; showing on-chain markets. (${apiError})`);
