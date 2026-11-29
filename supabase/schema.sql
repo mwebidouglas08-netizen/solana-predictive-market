@@ -10,6 +10,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.markets (
   market_pda text primary key,
   market_id numeric not null,
+  market_name text,
   authority text not null,
   collateral_mint text not null,
   yes_mint text not null,
