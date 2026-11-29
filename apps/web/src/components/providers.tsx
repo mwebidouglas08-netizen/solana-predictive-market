@@ -13,6 +13,7 @@ import {
 } from "@solana-mobile/wallet-adapter-mobile";
 import { clusterApiUrl } from "@solana/web3.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { RPC_URL } from "@/lib/config";
 import "@solana/wallet-adapter-react-ui/styles.css";
 
 const MWA_CHAIN = "solana:devnet" as const;
@@ -20,7 +21,7 @@ const MWA_CHAIN = "solana:devnet" as const;
 export function Providers({ children }: { children: React.ReactNode }) {
   const [walletError, setWalletError] = useState("");
   const network = WalletAdapterNetwork.Devnet;
-  const endpoint = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(network);
+  const endpoint = RPC_URL || clusterApiUrl(network);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 

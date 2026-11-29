@@ -46,7 +46,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     const data = await response.json();
     return NextResponse.json(field === "health" ? { ok: true, db: true } : { [field]: data });
   } catch (error) {
-    console.error("Read API unavailable", error instanceof Error ? error.message : "unknown");
-    return NextResponse.json({ error: "Backend temporarily unavailable" }, { status: 503 });
+    const msg = error instanceof Error ? error.message : "unknown";
+    console.error("Read API unavailable", { path: path.join("/"), table, msg });
+    return NextResponse.json({ error: "Backend temporarily unavailable", detail: msg }, { status: 503 });
   }
 }
