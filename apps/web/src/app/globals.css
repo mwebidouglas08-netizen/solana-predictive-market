@@ -2224,3 +2224,11 @@ main {
     transform: none;
   }
 }
+
+.mobile-wallet-backdrop { position: fixed; inset: 0; z-index: 10000; background: #000b; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mobile-wallet-dialog { background: #10181c; color: #fff; border: 1px solid #53636a; border-radius: 16px; padding: 24px; width: min(440px, 100%); max-height: 85dvh; overflow-y: auto; }
+.mobile-wallet-dialog h2 { font-size: 22px; margin: 12px 0; }
+.mobile-wallet-dialog p { font-size: 14px; line-height: 1.5; margin: 12px 0; }
+.mobile-wallet-dialog a, .mobile-wallet-dialog button { display: block; padding: 12px; margin: 8px 0; border: 1px solid #53636a; border-radius: 8px; color: #72e5ae; width: 100%; text-align: center; }
+.mobile-wallet-dialog button:disabled { opacity: .6; }
+.wallet-error { padding: 12px; background: #542c25; color: white; overflow-wrap: anywhere; }
