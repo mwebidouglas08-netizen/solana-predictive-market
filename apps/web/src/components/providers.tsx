@@ -2,8 +2,8 @@
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
-import { PhantomWalletAdapter, PhantomWalletName } from "@solana/wallet-adapter-phantom";
-import { SolflareWalletAdapter, SolflareWalletName } from "@solana/wallet-adapter-solflare";
+import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
+import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import {
   SolanaMobileWalletAdapter,
   createDefaultAddressSelector,
@@ -13,6 +13,8 @@ import {
 import { clusterApiUrl } from "@solana/web3.js";
 import { useCallback, useMemo } from "react";
 import "@solana/wallet-adapter-react-ui/styles.css";
+
+const MWA_CHAIN = "solana:devnet" as const;
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const network = WalletAdapterNetwork.Devnet;
@@ -27,7 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           addressSelector: createDefaultAddressSelector(),
           appIdentity: { name: "Forecast", uri, icon: "/icon-192.png" },
           authorizationResultCache: createDefaultAuthorizationResultCache(),
-          cluster: network,
+          chain: MWA_CHAIN,
           onWalletNotFound: createDefaultWalletNotFoundHandler(),
         }),
       );
