@@ -1073,15 +1073,6 @@ async function redecodeExistingTransactions(): Promise<{
   const cursor = await getCursor(cursorId);
   const metadata = { ...(cursor?.metadata || {}) };
 
-  if (metadata.complete === true) {
-    return {
-      scanned: 0,
-      decoded: 0,
-      lastId: Number(metadata.last_id || 0),
-      complete: true,
-    };
-  }
-
   const lastId = Number(metadata.last_id || 0);
 
   const { data, error } = await supabase
@@ -1159,10 +1150,12 @@ async function redecodeExistingTransactions(): Promise<{
   metadata.last_id = newestProcessedId;
   metadata.scanned = Number(metadata.scanned || 0) + records.length;
   metadata.last_run_at = new Date().toISOString();
+  metadata.complete = complete;
 
   if (complete) {
-    metadata.complete = true;
     metadata.completed_at = new Date().toISOString();
+  } else {
+    delete metadata.completed_at;
   }
 
   // Advance this independent checkpoint only after the upsert succeeds.
