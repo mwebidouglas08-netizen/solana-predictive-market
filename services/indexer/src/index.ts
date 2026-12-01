@@ -322,13 +322,104 @@ async function refreshMarkets(): Promise<{
   };
 }
 
-function toTransactionRows(
-  signatures: SignatureInfo[],
-  marketPda: string,
-): Record<string, any>[] {
-  const ingestedAt = new Date().toISOString();
 
-  return signatures.map((signature) => ({
+const PM_AMM_INSTRUCTIONS = [
+  { name: "initialize_market", discriminator: [35, 35, 189, 193, 155, 48, 170, 203] },
+  { name: "swap", discriminator: [248, 198, 158, 145, 225, 117, 135, 200] },
+  { name: "deposit_liquidity", discriminator: [245, 99, 59, 25, 151, 71, 233, 249] },
+  { name: "withdraw_liquidity", discriminator: [149, 158, 33, 185, 47, 243, 253, 31] },
+  { name: "redeem_pair", discriminator: [157, 102, 125, 192, 31, 48, 165, 114] },
+  { name: "claim_winnings", discriminator: [161, 215, 24, 59, 14, 236, 242, 221] },
+  { name: "claim_lp_residuals", discriminator: [245, 137, 197, 230, 204, 93, 183, 28] },
+  { name: "resolve_market", discriminator: [155, 23, 80, 173, 46, 74, 23, 239] },
+] as const;
+
+const SWAP_DIRECTIONS = [
+  "UsdcToYes",
+  "UsdcToNo",
+  "YesToUsdc",
+  "NoToUsdc",
+  "YesToNo",
+  "NoToYes",
+] as const;
+
+function decodeBase58(value: string): Buffer {
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let number = 0n;
+
+  for (const char of value) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) throw new Error("Invalid base58 instruction data");
+    number = number * 58n + BigInt(digit);
+  }
+
+  const bytes: number[] = [];
+
+  while (number > 0n) {
+    bytes.unshift(Number(number & 255n));
+    number >>= 8n;
+  }
+
+  let leadingZeros = 0;
+  while (leadingZeros < value.length && value[leadingZeros] === "1") {
+    leadingZeros++;
+  }
+
+  return Buffer.from([
+    ...new Array(leadingZeros).fill(0),
+    ...bytes,
+  ]);
+}
+
+function readUnsignedLE(data: Buffer, offset: number, size: number): string | null {
+  if (data.length < offset + size) return null;
+
+  let value = 0n;
+
+  for (let i = size - 1; i >= 0; i--) {
+    value = (value << 8n) | BigInt(data[offset + i]);
+  }
+
+  return value.toString();
+}
+
+function tokenBalanceDelta(meta: any, accountIndex: number | undefined): bigint | null {
+  if (accountIndex === undefined || !meta) return null;
+
+  const before = (meta.preTokenBalances || []).find(
+    (item: any) => item.accountIndex === accountIndex,
+  );
+
+  const after = (meta.postTokenBalances || []).find(
+    (item: any) => item.accountIndex === accountIndex,
+  );
+
+  if (!before && !after) return null;
+
+  const beforeAmount = BigInt(before?.uiTokenAmount?.amount || "0");
+  const afterAmount = BigInt(after?.uiTokenAmount?.amount || "0");
+
+  return afterAmount - beforeAmount;
+}
+
+function publicKeyString(value: any): string | null {
+  if (!value) return null;
+
+  if (typeof value === "string") return value;
+
+  if (typeof value.toBase58 === "function") {
+    return value.toBase58();
+  }
+
+  return String(value);
+}
+
+async function decodeTransactionRow(
+  signature: SignatureInfo,
+  marketPda: string,
+  ingestedAt: string,
+): Promise<Record<string, any>> {
+  const fallback = {
     signature: signature.signature,
     slot: signature.slot,
     block_time: signature.blockTime
@@ -337,9 +428,280 @@ function toTransactionRows(
     market_pda: marketPda,
     signer: null,
     action: signature.err ? "unknown_error" : "pmamm_tx",
+    status: signature.err ? "failed" : "confirmed",
+    amount_raw: null,
+    metadata: {},
     raw: signature as any,
     ingested_at: ingestedAt,
-  }));
+  };
+
+  try {
+    const transaction = await connection.getTransaction(
+      signature.signature,
+      {
+        commitment: "confirmed",
+        maxSupportedTransactionVersion: 0,
+      },
+    );
+
+    if (!transaction) return fallback;
+
+    const message: any = transaction.transaction.message;
+    const meta: any = transaction.meta;
+
+    // Failed transactions must never contribute to activity metrics.
+    if (signature.err || meta?.err) {
+      return {
+        ...fallback,
+        status: "failed",
+        raw: {
+          ...signature,
+          transaction_error: meta?.err || signature.err,
+        },
+      };
+    }
+
+    let accountKeys: any[];
+
+    if (typeof message.getAccountKeys === "function") {
+      const keys = message.getAccountKeys({
+        accountKeysFromLookups: meta?.loadedAddresses,
+      });
+
+      accountKeys = Array.from(
+        { length: keys.length },
+        (_, index) => keys.get(index),
+      );
+    } else {
+      accountKeys = message.accountKeys || [];
+    }
+
+    const compiled = message.compiledInstructions || message.instructions || [];
+    const inner = (meta?.innerInstructions || []).flatMap(
+      (group: any) => group.instructions || [],
+    );
+
+    const instructions = [...compiled, ...inner];
+
+    for (const instruction of instructions) {
+      const programIndex = instruction.programIdIndex;
+      const programAddress = publicKeyString(accountKeys[programIndex]);
+
+      if (programAddress !== PROGRAM_ID) continue;
+
+      const data = decodeBase58(instruction.data || "");
+      if (data.length < 8) continue;
+
+      const definition = PM_AMM_INSTRUCTIONS.find(
+        (item) =>
+          data.subarray(0, 8).equals(Buffer.from(item.discriminator)),
+      );
+
+      if (!definition) continue;
+
+      const indexes: number[] =
+        instruction.accounts || instruction.accountKeyIndexes || [];
+
+      const accountMap: Record<string, number> = {};
+
+      const accountNames: Record<string, string[]> = {
+        initialize_market: [
+          "authority", "market", "collateral_mint", "yes_mint",
+          "no_mint", "vault", "yes_metadata", "no_metadata",
+          "token_metadata_program", "system_program", "token_program", "rent",
+        ],
+        swap: [
+          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
+          "vault", "user_collateral", "user_yes", "user_no",
+          "dao_usdc", "creator_usdc", "token_program",
+        ],
+        deposit_liquidity: [
+          "signer", "market", "collateral_mint", "vault",
+          "user_collateral", "lp_position", "system_program", "token_program",
+        ],
+        withdraw_liquidity: [
+          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
+          "lp_position", "user_yes", "user_no", "token_program",
+        ],
+        redeem_pair: [
+          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
+          "vault", "user_yes", "user_no", "user_collateral", "token_program",
+        ],
+        claim_winnings: [
+          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
+          "vault", "user_yes", "user_no", "user_collateral", "token_program",
+        ],
+        claim_lp_residuals: [
+          "signer", "market", "yes_mint", "no_mint",
+          "lp_position", "user_yes", "user_no", "token_program",
+        ],
+        resolve_market: ["signer", "market"],
+      };
+
+      const names = accountNames[definition.name] || [];
+
+      names.forEach((name, index) => {
+        if (indexes[index] !== undefined) {
+          accountMap[name] = indexes[index];
+        }
+      });
+
+      const instructionMarket = publicKeyString(
+        accountKeys[accountMap.market],
+      );
+
+      if (instructionMarket !== marketPda) continue;
+
+      const signerIndex =
+        accountMap.signer ?? accountMap.authority;
+
+      const signer = publicKeyString(
+        signerIndex === undefined ? null : accountKeys[signerIndex],
+      );
+
+      let action = "pmamm_tx";
+      let amountRaw: string | null = null;
+      const metadata: Record<string, any> = {
+        instruction: definition.name,
+      };
+
+      if (definition.name === "initialize_market") {
+        action = "createMarket";
+        metadata.market_id = readUnsignedLE(data, 8, 8);
+        metadata.end_ts = readUnsignedLE(data, 16, 8);
+        metadata.initial_price_bps = readUnsignedLE(data, data.length - 2, 2);
+      }
+
+      if (definition.name === "swap") {
+        action = "swap";
+
+        const directionIndex = data[8];
+        const direction = SWAP_DIRECTIONS[directionIndex];
+
+        const requestedAmount = readUnsignedLE(data, 9, 8);
+        const minimumOutput = readUnsignedLE(data, 17, 8);
+
+        metadata.direction = direction || "unknown";
+        metadata.requested_amount_raw = requestedAmount;
+        metadata.minimum_output_raw = minimumOutput;
+
+        const collateralDelta = tokenBalanceDelta(
+          meta,
+          accountMap.user_collateral,
+        );
+
+        if (collateralDelta !== null && direction) {
+          const volume =
+            direction === "UsdcToYes" || direction === "UsdcToNo"
+              ? -collateralDelta
+              : direction === "YesToUsdc" || direction === "NoToUsdc"
+                ? collateralDelta
+                : 0n;
+
+          if (volume > 0n) {
+            amountRaw = volume.toString();
+            metadata.collateral_volume_raw = amountRaw;
+          }
+        }
+
+        const daoDelta = tokenBalanceDelta(meta, accountMap.dao_usdc);
+        const creatorDelta = tokenBalanceDelta(meta, accountMap.creator_usdc);
+
+        if (daoDelta !== null) metadata.dao_fee_raw = daoDelta.toString();
+        if (creatorDelta !== null) metadata.creator_fee_raw = creatorDelta.toString();
+
+        if (daoDelta !== null && creatorDelta !== null) {
+          const totalFees =
+            (daoDelta > 0n ? daoDelta : 0n) +
+            (creatorDelta > 0n ? creatorDelta : 0n);
+
+          metadata.fee_raw = totalFees.toString();
+        }
+      }
+
+      if (definition.name === "deposit_liquidity") {
+        action = "deposit";
+        amountRaw = readUnsignedLE(data, 8, 8);
+      }
+
+      if (definition.name === "withdraw_liquidity") {
+        action = "withdraw";
+        amountRaw = readUnsignedLE(data, 8, 16);
+      }
+
+      if (definition.name === "redeem_pair") {
+        action = "redeem";
+        amountRaw = readUnsignedLE(data, 8, 8);
+      }
+
+      if (definition.name === "claim_winnings") {
+        action = "claimWinnings";
+        amountRaw = readUnsignedLE(data, 8, 8);
+      }
+
+      if (definition.name === "claim_lp_residuals") {
+        action = "claimResiduals";
+      }
+
+      if (definition.name === "resolve_market") {
+        action = "resolveMarket";
+        metadata.winning_side =
+          data[8] === 0 ? "Yes" : data[8] === 1 ? "No" : "unknown";
+      }
+
+      return {
+        ...fallback,
+        signer,
+        action,
+        status: meta?.err || signature.err ? "failed" : "confirmed",
+        amount_raw: amountRaw,
+        metadata,
+        raw: {
+          ...signature,
+          transaction_error: meta?.err || null,
+        },
+      };
+    }
+
+    return {
+      ...fallback,
+      status: meta?.err || signature.err ? "failed" : "confirmed",
+      raw: {
+        ...signature,
+        transaction_error: meta?.err || null,
+      },
+    };
+  } catch (error: any) {
+    console.warn(
+      `Transaction decode unavailable for ${signature.signature}:`,
+      error?.message || error,
+    );
+
+    return fallback;
+  }
+}
+
+async function toTransactionRows(
+  signatures: SignatureInfo[],
+  marketPda: string,
+): Promise<Record<string, any>[]> {
+  const ingestedAt = new Date().toISOString();
+  const rows: Record<string, any>[] = [];
+  const concurrency = 5;
+
+  for (let offset = 0; offset < signatures.length; offset += concurrency) {
+    const batch = signatures.slice(offset, offset + concurrency);
+
+    const decoded = await Promise.all(
+      batch.map((signature) =>
+        decodeTransactionRow(signature, marketPda, ingestedAt),
+      ),
+    );
+
+    rows.push(...decoded);
+  }
+
+  return rows;
 }
 
 async function persistSignatures(
@@ -348,7 +710,7 @@ async function persistSignatures(
 ): Promise<void> {
   if (signatures.length === 0) return;
 
-  const rows = toTransactionRows(signatures, marketPda);
+  const rows = await toTransactionRows(signatures, marketPda);
 
   await upsertInBatches(
     "tx_events",
