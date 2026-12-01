@@ -1,4 +1,6 @@
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "");
+// Use the deployment's same-origin API. Never direct browser requests
+// to a development or externally configured localhost endpoint.
+export const API_URL = "/api";
 
 async function getJson<T>(path: string): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });

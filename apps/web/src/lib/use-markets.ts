@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createReadOnlyPmAmmClient } from "@prediction-perps/pm-amm-sdk";
 import { PM_AMM_PROGRAM_ID, COLLATERAL_MINT, RPC_URL } from "./config";
+import { API_URL } from "./api";
 import { decodeMarketName, type MarketMeta } from "./market-utils";
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
+
 
 export interface MarketRow {
   publicKey: string;
