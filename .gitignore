@@ -41,3 +41,6 @@ dist/
 # Browser test artifacts
 playwright-report/
 test-results/
+
+# Private indexer environment variables
+services/indexer/.env
