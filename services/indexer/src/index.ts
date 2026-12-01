@@ -350,6 +350,29 @@ const SWAP_DIRECTIONS = [
   "NoToYes",
 ] as const;
 
+function decodeInstructionData(value: unknown): Buffer {
+  if (typeof value === "string") {
+    return decodeBase58(value);
+  }
+
+  if (Buffer.isBuffer(value)) {
+    return value;
+  }
+
+  if (value instanceof Uint8Array) {
+    return Buffer.from(value);
+  }
+
+  if (
+    Array.isArray(value) &&
+    value.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)
+  ) {
+    return Buffer.from(value);
+  }
+
+  throw new Error("Unsupported instruction data representation");
+}
+
 function decodeBase58(value: string): Buffer {
   const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   let number = 0n;
@@ -496,7 +519,7 @@ async function decodeTransactionRow(
 
       if (programAddress !== PROGRAM_ID) continue;
 
-      const data = decodeBase58(instruction.data || "");
+      const data = decodeInstructionData(instruction.data);
       if (data.length < 8) continue;
 
       const definition = PM_AMM_INSTRUCTIONS.find(
