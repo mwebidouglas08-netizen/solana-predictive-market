@@ -58,6 +58,13 @@ const SNAPSHOT_INTERVAL_MS = positiveInt(
 );
 
 const RUN_ONCE = process.env.INDEXER_RUN_ONCE === "true";
+const REDECODE_EXISTING =
+  process.env.INDEXER_REDECODE_EXISTING === "true";
+const REDECODE_BATCH_SIZE = positiveInt(
+  "INDEXER_REDECODE_BATCH_SIZE",
+  50,
+  100,
+);
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(
@@ -1028,6 +1035,121 @@ async function processTransactionMarkets(): Promise<{
   };
 }
 
+async function redecodeExistingTransactions(): Promise<{
+  scanned: number;
+  decoded: number;
+  lastId: number;
+  complete: boolean;
+}> {
+  const cursorId = "redecode:transactions";
+  const cursor = await getCursor(cursorId);
+  const metadata = { ...(cursor?.metadata || {}) };
+
+  if (metadata.complete === true) {
+    return {
+      scanned: 0,
+      decoded: 0,
+      lastId: Number(metadata.last_id || 0),
+      complete: true,
+    };
+  }
+
+  const lastId = Number(metadata.last_id || 0);
+
+  const { data, error } = await supabase
+    .from("tx_events")
+    .select("id,signature,slot,block_time,market_pda,status,raw,action,ingested_at")
+    .in("action", ["pmamm_tx", "unknown_error"])
+    .not("market_pda", "is", null)
+    .gt("id", lastId)
+    .order("id", { ascending: true })
+    .range(0, REDECODE_BATCH_SIZE - 1);
+
+  if (error) {
+    throw new Error(`Transaction re-decode query failed: ${error.message}`);
+  }
+
+  const records = data || [];
+
+  if (records.length === 0) {
+    metadata.complete = true;
+    metadata.completed_at = new Date().toISOString();
+
+    await setCursor(cursorId, { metadata });
+
+    return {
+      scanned: 0,
+      decoded: 0,
+      lastId,
+      complete: true,
+    };
+  }
+
+  const ingestedAt = new Date().toISOString();
+  const decodedRows: Record<string, any>[] = [];
+
+  for (const batch of chunks(records, 5)) {
+    const decoded = await Promise.all(
+      batch.map((record: any) => {
+        const raw = record.raw || {};
+        const blockTime = record.block_time
+          ? Math.floor(new Date(record.block_time).getTime() / 1000)
+          : null;
+
+        const signature: SignatureInfo = {
+          signature: record.signature,
+          slot: Number(record.slot || 0),
+          blockTime,
+          err:
+            record.status === "failed"
+              ? raw.err || { previouslyFailed: true }
+              : null,
+        };
+
+        return decodeTransactionRow(
+          signature,
+          record.market_pda,
+          record.ingested_at || ingestedAt,
+        );
+      }),
+    );
+
+    decodedRows.push(...decoded);
+  }
+
+  // Update existing rows using their original signature/market uniqueness.
+  // The original transaction IDs and ingestion timestamps remain unchanged.
+  await upsertInBatches(
+    "tx_events",
+    decodedRows,
+    "signature,market_pda",
+  );
+
+  const newestProcessedId = Number(records[records.length - 1].id);
+  const complete = records.length < REDECODE_BATCH_SIZE;
+
+  metadata.last_id = newestProcessedId;
+  metadata.scanned = Number(metadata.scanned || 0) + records.length;
+  metadata.last_run_at = new Date().toISOString();
+
+  if (complete) {
+    metadata.complete = true;
+    metadata.completed_at = new Date().toISOString();
+  }
+
+  // Advance this independent checkpoint only after the upsert succeeds.
+  await setCursor(cursorId, { metadata });
+
+  return {
+    scanned: records.length,
+    decoded: decodedRows.filter(
+      (row) => row.action !== "pmamm_tx" && row.action !== "unknown_error",
+    ).length,
+    lastId: newestProcessedId,
+    complete,
+  };
+}
+
 function requestShutdown(signal: string): void {
   if (shutdownRequested) return;
 
@@ -1061,6 +1183,22 @@ function waitForNextPoll(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  if (REDECODE_EXISTING) {
+    try {
+      const result = await redecodeExistingTransactions();
+      console.log("Existing transaction re-decode completed", result);
+    } catch (error: any) {
+      console.error(
+        "Existing transaction re-decode failed:",
+        error?.message || error,
+      );
+      process.exitCode = 1;
+    }
+
+    console.log("PM-AMM indexer stopped after re-decode operation.");
+    return;
+  }
+
   console.log("PM-AMM indexer starting", {
     rpc: RPC_URL.replace(/\?.*$/, "?api-key=[REDACTED]"),
     programId: PROGRAM_ID,
