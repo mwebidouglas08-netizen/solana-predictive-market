@@ -17,7 +17,8 @@ export type IconName =
   | "check"
   | "copy"
   | "external"
-  | "clock";
+  | "clock"
+  | "chart";
 const paths: Record<IconName, React.ReactNode> = {
   grid: (
     <>
@@ -87,6 +88,11 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M3 20h18M6 17V9m6 8V5m6 12v-7" />
     </>
   ),
 };

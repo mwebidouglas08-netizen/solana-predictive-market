@@ -27,6 +27,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
       if (!["true", "false"].includes(resolved)) return NextResponse.json({ error: "invalid resolved filter" }, { status: 400 });
       query.set("resolved", `eq.${resolved}`);
     }
+  } else if (path.length === 1 && path[0] === "analytics") {
+    table = "tx_events"; field = "tx";
+    query.set("select", "action,status,amount_raw,metadata,block_time,market_pda,signer");
+    query.set("order", "block_time.desc.nullslast");
+    query.set("limit", "1000");
   } else if (path.length === 3 && path[0] === "markets" && address.test(path[1]) && path[2] === "tx") {
     table = "tx_events"; field = "tx";
     query.set("market_pda", `eq.${path[1]}`); query.set("order", "block_time.desc.nullslast");

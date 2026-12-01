@@ -9,6 +9,7 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Explore markets", icon: "grid" },
   { href: "/portfolio", label: "Portfolio", icon: "wallet" },
   { href: "/activity", label: "Activity", icon: "activity" },
+  { href: "/analytics", label: "Analytics", icon: "chart" },
 ];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();

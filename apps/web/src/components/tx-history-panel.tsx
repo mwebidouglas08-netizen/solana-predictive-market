@@ -24,7 +24,6 @@ const labels: Record<string, string> = {
 
 function transactionLabel(record: TxRecord): string {
   const direction = record.metadata?.direction;
-
   const directionLabels: Record<string, string> = {
     UsdcToYes: "Bought YES",
     UsdcToNo: "Bought NO",
@@ -33,12 +32,22 @@ function transactionLabel(record: TxRecord): string {
     YesToNo: "Swapped YES → NO",
     NoToYes: "Swapped NO → YES",
   };
-
-  if (record.action === "swap" && direction) {
-    return directionLabels[direction] || "Swap";
-  }
-
+  if (record.action === "swap" && direction) return directionLabels[direction] || "Swap";
   return labels[record.action] || record.action;
+}
+
+function displayAmount(record: TxRecord): string | null {
+  if (record.amount) {
+    const unit = record.action === "withdraw" ? "raw LP shares" : record.action === "redeem" || record.action === "claimWinnings" ? "tokens/pairs (raw units)" : "USDC";
+    return `${record.amount} ${unit}`;
+  }
+  const raw = record.amountRaw || record.metadata?.collateral_volume_raw || record.metadata?.requested_amount_raw;
+  if (!raw || !/^\d+$/.test(String(raw))) return null;
+  const formatted = formatRawAmount(String(raw));
+  if (!formatted) return null;
+  if (record.action === "withdraw") return `${formatted} raw LP units`;
+  if (record.action === "swap") return `${formatted} USDC volume`;
+  return `${formatted} USDC`;
 }
 
 function formatRawAmount(value: string | null | undefined): string {
@@ -179,15 +188,11 @@ export function TxHistoryPanel({ market }: { market?: string }) {
               </span>
               <div className="history-main">
                 <strong>
-                  {labels[r.action] || r.action}
-                  {r.side && !r.action.startsWith("buy") ? ` · ${r.side}` : ""}
+                  {transactionLabel(r)}
+                  {r.side && !r.action.startsWith("buy") && !r.metadata?.direction ? ` · ${r.side}` : ""}
                 </strong>
-                {r.amount && (
-                  <p>
-                    {r.amount}{" "}
-                    {r.action === "withdraw" ? "raw LP shares" : "tokens"}
-                  </p>
-                )}
+                {displayAmount(r) && <p>{displayAmount(r)}</p>}
+                {r.signer && <p>Signer {shortAddress(r.signer)}</p>}
                 {r.market && <p>Market {shortAddress(r.market)}</p>}
                 <a
                   href={explorerTx(r.signature)}
