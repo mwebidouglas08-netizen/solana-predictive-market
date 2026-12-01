@@ -57,6 +57,8 @@ const SNAPSHOT_INTERVAL_MS = positiveInt(
   60000,
 );
 
+const RUN_ONCE = process.env.INDEXER_RUN_ONCE === "true";
+
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(
     "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Indexer requires service-role access.",
@@ -727,9 +729,20 @@ async function main(): Promise<void> {
         marketRefresh,
         ...tx,
       });
+
+      if (tx.failures > 0) {
+        process.exitCode = 1;
+      }
     } catch (error) {
       console.error("Indexer cycle error:", error);
+
+      if (RUN_ONCE) {
+        process.exitCode = 1;
+        break;
+      }
     }
+
+    if (RUN_ONCE) break;
 
     if (!shutdownRequested) {
       await waitForNextPoll();
