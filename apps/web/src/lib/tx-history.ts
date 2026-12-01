@@ -7,13 +7,19 @@ export type TxAction =
   | "redeem"
   | "claimWinnings"
   | "claimResiduals"
-  | "createMarket";
+  | "createMarket"
+  | "resolveMarket"
+  | "pmamm_tx"
+  | "unknown_error";
 
 export interface TxRecord {
   signature: string;
   action: TxAction;
   market?: string;
   amount?: string;
+  amountRaw?: string | null;
+  signer?: string | null;
+  metadata?: Record<string, any>;
   side?: string;
   status: "submitted" | "confirmed" | "failed";
   timestamp: number;

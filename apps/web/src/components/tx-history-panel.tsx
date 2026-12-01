@@ -17,9 +17,41 @@ const labels: Record<string, string> = {
   claimWinnings: "Winnings claimed",
   claimResiduals: "LP residuals claimed",
   createMarket: "Market created",
-  pmamm_tx: "Market transaction",
-  unknown_error: "Failed transaction",
+  pmamm_tx: "PM-AMM transaction",
+  unknown_error: "Unclassified transaction",
+  resolveMarket: "Market resolved",
 };
+
+function transactionLabel(record: TxRecord): string {
+  const direction = record.metadata?.direction;
+
+  const directionLabels: Record<string, string> = {
+    UsdcToYes: "Bought YES",
+    UsdcToNo: "Bought NO",
+    YesToUsdc: "Sold YES",
+    NoToUsdc: "Sold NO",
+    YesToNo: "Swapped YES → NO",
+    NoToYes: "Swapped NO → YES",
+  };
+
+  if (record.action === "swap" && direction) {
+    return directionLabels[direction] || "Swap";
+  }
+
+  return labels[record.action] || record.action;
+}
+
+function formatRawAmount(value: string | null | undefined): string {
+  if (!value || !/^\\d+$/.test(value)) return "";
+
+  const amount = Number(value) / 1_000_000;
+
+  if (!Number.isFinite(amount)) return "";
+
+  return amount.toLocaleString(undefined, {
+    maximumFractionDigits: 6,
+  });
+}
 export function TxHistoryPanel({ market }: { market?: string }) {
   const [rows, setRows] = useState<TxRecord[]>([]);
   const [source, setSource] = useState<"local" | "api">("local");
@@ -41,8 +73,14 @@ export function TxHistoryPanel({ market }: { market?: string }) {
               signature: t.signature,
               action: t.action || "pmamm_tx",
               market: t.market_pda,
+              signer: t.signer || null,
+              amountRaw: t.amount_raw ?? null,
+              metadata: t.metadata || {},
               status:
-                t.action === "unknown_error" || t.raw?.err
+                t.status === "failed" ||
+                t.action === "unknown_error" ||
+                t.raw?.err ||
+                t.raw?.transaction_error
                   ? "failed"
                   : "confirmed",
               timestamp: t.block_time
