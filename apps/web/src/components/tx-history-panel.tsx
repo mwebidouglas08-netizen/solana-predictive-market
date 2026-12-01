@@ -42,7 +42,7 @@ function transactionLabel(record: TxRecord): string {
 }
 
 function formatRawAmount(value: string | null | undefined): string {
-  if (!value || !/^\\d+$/.test(value)) return "";
+  if (!value || !/^\d+$/.test(value)) return "";
 
   const amount = Number(value) / 1_000_000;
 
