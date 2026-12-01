@@ -1,0 +1,45 @@
+name: PM-AMM Transaction Re-decoder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pm-amm-transaction-redecoder
+  cancel-in-progress: false
+
+jobs:
+  redecode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.3'
+
+      - name: Install pnpm
+        run: npm install -g pnpm@11.29.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build pm-AMM SDK
+        run: pnpm --filter @prediction-perps/pm-amm-sdk build
+
+      - name: Build indexer
+        run: pnpm --filter @prediction-perps/indexer build
+
+      - name: Re-decode existing transactions
+        run: pnpm --filter @prediction-perps/indexer start
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          INDEXER_RUN_ONCE: 'true'
+          INDEXER_REDECODE_EXISTING: 'true'
+          INDEXER_REDECODE_BATCH_SIZE: '50'
