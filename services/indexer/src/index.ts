@@ -65,6 +65,11 @@ const REDECODE_BATCH_SIZE = positiveInt(
   50,
   100,
 );
+const REDECODE_MAX_RUNTIME_MS = positiveInt(
+  "INDEXER_REDECODE_MAX_RUNTIME_MS",
+  50 * 60 * 1000,
+  50 * 60 * 1000,
+);
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error(
@@ -1207,9 +1212,53 @@ function waitForNextPoll(): Promise<void> {
 
 async function main(): Promise<void> {
   if (REDECODE_EXISTING) {
+    const startedAt = Date.now();
+    let scanned = 0;
+    let classified = 0;
+    let batches = 0;
+    let lastId = 0;
+    let complete = false;
+
     try {
-      const result = await redecodeExistingTransactions();
-      console.log("Existing transaction re-decode completed", result);
+      while (
+        !shutdownRequested &&
+        Date.now() - startedAt < REDECODE_MAX_RUNTIME_MS
+      ) {
+        const result = await redecodeExistingTransactions();
+
+        batches += result.scanned > 0 ? 1 : 0;
+        scanned += result.scanned;
+        classified += result.decoded;
+        lastId = result.lastId;
+        complete = result.complete;
+
+        console.log("Transaction re-decode batch", {
+          ...result,
+          cumulativeScanned: scanned,
+          cumulativeClassified: classified,
+          cumulativeUnclassified: scanned - classified,
+          batches,
+        });
+
+        if (complete || result.scanned === 0) break;
+      }
+
+      console.log("Transaction re-decode execution summary", {
+        scanned,
+        classified,
+        unclassified: scanned - classified,
+        batches,
+        lastId,
+        complete,
+        elapsedMs: Date.now() - startedAt,
+        resumable: !complete,
+      });
+
+      if (!complete) {
+        console.log(
+          "Re-decode stopped before completion. The database checkpoint was preserved; run the workflow again to resume.",
+        );
+      }
     } catch (error: any) {
       console.error(
         "Existing transaction re-decode failed:",
