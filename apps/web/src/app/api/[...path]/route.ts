@@ -53,6 +53,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   } catch (error) {
     const msg = error instanceof Error ? error.message : "unknown";
     console.error("Read API unavailable", { path: path.join("/"), table, msg });
-    return NextResponse.json({ error: "Backend temporarily unavailable", detail: msg }, { status: 503 });
+    return NextResponse.json({ error: "Backend temporarily unavailable" }, { status: 503 });
   }
 }
