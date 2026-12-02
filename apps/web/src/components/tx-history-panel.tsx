@@ -20,6 +20,9 @@ const labels: Record<string, string> = {
   pmamm_tx: "PM-AMM transaction",
   unknown_error: "Unclassified transaction",
   resolveMarket: "Market resolved",
+  accrue: "Market accrual",
+  resolveGroupLeg: "Group market leg resolved",
+  attachLegToGroup: "Market attached to group",
 };
 
 function transactionLabel(record: TxRecord): string {

@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { collectSignatures } from "./pagination.js";
+import { decodePmAmmInstruction } from "./instruction-definitions.js";
 import { createClient } from "@supabase/supabase-js";
 import { Connection, PublicKey } from "@solana/web3.js";
 import {
@@ -335,17 +336,6 @@ async function refreshMarkets(): Promise<{
 }
 
 
-const PM_AMM_INSTRUCTIONS = [
-  { name: "initialize_market", discriminator: [35, 35, 189, 193, 155, 48, 170, 203] },
-  { name: "swap", discriminator: [248, 198, 158, 145, 225, 117, 135, 200] },
-  { name: "deposit_liquidity", discriminator: [245, 99, 59, 25, 151, 71, 233, 249] },
-  { name: "withdraw_liquidity", discriminator: [149, 158, 33, 185, 47, 243, 253, 31] },
-  { name: "redeem_pair", discriminator: [157, 102, 125, 192, 31, 48, 165, 114] },
-  { name: "claim_winnings", discriminator: [161, 215, 24, 59, 14, 236, 242, 221] },
-  { name: "claim_lp_residuals", discriminator: [245, 137, 197, 230, 204, 93, 183, 28] },
-  { name: "resolve_market", discriminator: [155, 23, 80, 173, 46, 74, 23, 239] },
-] as const;
-
 const SWAP_DIRECTIONS = [
   "UsdcToYes",
   "UsdcToNo",
@@ -562,62 +552,17 @@ async function decodeTransactionRow(
         continue;
       }
 
-      const definition = PM_AMM_INSTRUCTIONS.find(
-        (item) =>
-          data.subarray(0, 8).equals(Buffer.from(item.discriminator)),
-      );
+      const indexes: number[] =
+        instruction.accounts || instruction.accountKeyIndexes || [];
 
-      if (!definition) {
+      const decodedInstruction = decodePmAmmInstruction(data, indexes);
+
+      if (!decodedInstruction) {
         sawUnknownDiscriminator = true;
         continue;
       }
 
-      const indexes: number[] =
-        instruction.accounts || instruction.accountKeyIndexes || [];
-
-      const accountMap: Record<string, number> = {};
-
-      const accountNames: Record<string, string[]> = {
-        initialize_market: [
-          "authority", "market", "collateral_mint", "yes_mint",
-          "no_mint", "vault", "yes_metadata", "no_metadata",
-          "token_metadata_program", "system_program", "token_program", "rent",
-        ],
-        swap: [
-          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
-          "vault", "user_collateral", "user_yes", "user_no",
-          "dao_usdc", "creator_usdc", "token_program",
-        ],
-        deposit_liquidity: [
-          "signer", "market", "collateral_mint", "vault",
-          "user_collateral", "lp_position", "system_program", "token_program",
-        ],
-        withdraw_liquidity: [
-          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
-          "lp_position", "user_yes", "user_no", "token_program",
-        ],
-        redeem_pair: [
-          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
-          "vault", "user_yes", "user_no", "user_collateral", "token_program",
-        ],
-        claim_winnings: [
-          "signer", "market", "collateral_mint", "yes_mint", "no_mint",
-          "vault", "user_yes", "user_no", "user_collateral", "token_program",
-        ],
-        claim_lp_residuals: [
-          "signer", "market", "yes_mint", "no_mint",
-          "lp_position", "user_yes", "user_no", "token_program",
-        ],
-        resolve_market: ["signer", "market"],
-      };
-
-      const names = accountNames[definition.name] || [];
-
-      names.forEach((name, index) => {
-        if (indexes[index] !== undefined) {
-          accountMap[name] = indexes[index];
-        }
-      });
+      const { definition, accountMap, legIndex } = decodedInstruction;
 
       const instructionMarket = publicKeyString(
         accountKeys[accountMap.market],
@@ -638,6 +583,7 @@ async function decodeTransactionRow(
       let amountRaw: string | null = null;
       const metadata: Record<string, any> = {
         instruction: definition.name,
+        ...(legIndex !== undefined ? { leg_index: legIndex } : {}),
       };
 
       if (definition.name === "initialize_market") {
@@ -722,6 +668,18 @@ async function decodeTransactionRow(
         action = "resolveMarket";
         metadata.winning_side =
           data[8] === 0 ? "Yes" : data[8] === 1 ? "No" : "unknown";
+      }
+
+      if (definition.name === "accrue") {
+        action = "accrue";
+      }
+
+      if (definition.name === "resolve_group_leg") {
+        action = "resolveGroupLeg";
+      }
+
+      if (definition.name === "attach_leg_to_group") {
+        action = "attachLegToGroup";
       }
 
       events.push({

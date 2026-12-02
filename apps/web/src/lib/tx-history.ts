@@ -9,6 +9,9 @@ export type TxAction =
   | "claimResiduals"
   | "createMarket"
   | "resolveMarket"
+  | "accrue"
+  | "resolveGroupLeg"
+  | "attachLegToGroup"
   | "pmamm_tx"
   | "unknown_error";
 
