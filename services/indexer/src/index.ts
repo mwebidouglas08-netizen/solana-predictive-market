@@ -512,13 +512,35 @@ async function decodeTransactionRow(
     }
 
     const compiled = message.compiledInstructions || message.instructions || [];
-    const inner = (meta?.innerInstructions || []).flatMap(
-      (group: any) => group.instructions || [],
-    );
+    const instructions = [
+      ...compiled.map((instruction: any, instructionIndex: number) => ({
+        instruction,
+        instructionIndex,
+        instructionType: "top_level",
+        parentInstructionIndex: undefined as number | undefined,
+      })),
+      ...(meta?.innerInstructions || []).flatMap(
+        (group: any) =>
+          (group.instructions || []).map(
+            (instruction: any, innerIndex: number) => ({
+              instruction,
+              instructionIndex: `inner:${group.index}:${innerIndex}`,
+              instructionType: "inner",
+              parentInstructionIndex: group.index as number,
+            }),
+          ),
+      ),
+    ];
 
-    const instructions = [...compiled, ...inner];
+    const events: Record<string, any>[] = [];
 
-    for (const instruction of instructions) {
+    for (const entry of instructions) {
+      const {
+        instruction,
+        instructionIndex,
+        instructionType,
+        parentInstructionIndex,
+      } = entry;
       const programIndex = instruction.programIdIndex;
       const programAddress = publicKeyString(accountKeys[programIndex]);
 
@@ -684,26 +706,45 @@ async function decodeTransactionRow(
           data[8] === 0 ? "Yes" : data[8] === 1 ? "No" : "unknown";
       }
 
-      return {
-        ...fallback,
-        signer,
+      events.push({
+        instruction_index: instructionIndex,
+        instruction_type: instructionType,
+        ...(parentInstructionIndex !== undefined
+          ? { parent_instruction_index: parentInstructionIndex }
+          : {}),
         action,
-        status: meta?.err || signature.err ? "failed" : "confirmed",
+        signer,
         amount_raw: amountRaw,
         metadata,
+      });
+    }
+
+    if (events.length > 0) {
+      const firstEvent = events[0];
+
+      return {
+        ...fallback,
+        signer: firstEvent.signer,
+        action: firstEvent.action,
+        status: "confirmed",
+        amount_raw: firstEvent.amount_raw,
+        metadata: {
+          ...firstEvent.metadata,
+          events,
+        },
         raw: {
           ...signature,
-          transaction_error: meta?.err || null,
+          transaction_error: null,
         },
       };
     }
 
     return {
       ...fallback,
-      status: meta?.err || signature.err ? "failed" : "confirmed",
+      status: "confirmed",
       raw: {
         ...signature,
-        transaction_error: meta?.err || null,
+        transaction_error: null,
       },
     };
   } catch (error: any) {
