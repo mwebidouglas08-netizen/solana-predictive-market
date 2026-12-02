@@ -33,6 +33,35 @@ test("read API uses a publishable key and fixed PostgREST query", async () => {
   } finally { globalThis.fetch = original; }
 });
 
+test("analytics API includes transaction signatures in its fixed query", async () => {
+  const original = globalThis.fetch;
+
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+
+    assert.equal(url.pathname, "/rest/v1/tx_events");
+
+    const selectedFields = url.searchParams.get("select")?.split(",") ?? [];
+    assert.ok(selectedFields.includes("signature"));
+    assert.ok(selectedFields.includes("action"));
+    assert.ok(selectedFields.includes("metadata"));
+
+    return Response.json([
+      { signature: "test-signature", action: "pmamm_tx" },
+    ]);
+  };
+
+  try {
+    const response = await call(["analytics"]);
+    assert.equal(response.status, 200);
+
+    const body = await response.json();
+    assert.equal(body.tx[0].signature, "test-signature");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("read API reports upstream failures without leaking details", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response("sensitive upstream message", { status: 401 });
