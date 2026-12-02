@@ -479,7 +479,12 @@ async function decodeTransactionRow(
       },
     );
 
-    if (!transaction) return fallback;
+    if (!transaction) {
+      return {
+        ...fallback,
+        metadata: { decode_reason: "rpc_transaction_unavailable" },
+      };
+    }
 
     const message: any = transaction.transaction.message;
     const meta: any = transaction.meta;
@@ -533,6 +538,9 @@ async function decodeTransactionRow(
     ];
 
     const events: Record<string, any>[] = [];
+    let sawProgramInstruction = false;
+    let sawUnknownDiscriminator = false;
+    let sawMatchingMarketInstruction = false;
 
     for (const entry of instructions) {
       const {
@@ -546,15 +554,23 @@ async function decodeTransactionRow(
 
       if (programAddress !== PROGRAM_ID) continue;
 
+      sawProgramInstruction = true;
+
       const data = decodeInstructionData(instruction.data);
-      if (data.length < 8) continue;
+      if (data.length < 8) {
+        sawUnknownDiscriminator = true;
+        continue;
+      }
 
       const definition = PM_AMM_INSTRUCTIONS.find(
         (item) =>
           data.subarray(0, 8).equals(Buffer.from(item.discriminator)),
       );
 
-      if (!definition) continue;
+      if (!definition) {
+        sawUnknownDiscriminator = true;
+        continue;
+      }
 
       const indexes: number[] =
         instruction.accounts || instruction.accountKeyIndexes || [];
@@ -608,6 +624,8 @@ async function decodeTransactionRow(
       );
 
       if (instructionMarket !== marketPda) continue;
+
+      sawMatchingMarketInstruction = true;
 
       const signerIndex =
         accountMap.signer ?? accountMap.authority;
@@ -739,9 +757,18 @@ async function decodeTransactionRow(
       };
     }
 
+    const decodeReason = !sawProgramInstruction
+      ? "no_pmamm_instruction"
+      : sawUnknownDiscriminator
+        ? "unknown_pmamm_discriminator"
+        : !sawMatchingMarketInstruction
+          ? "market_account_mismatch"
+          : "no_decodable_event";
+
     return {
       ...fallback,
       status: "confirmed",
+      metadata: { decode_reason: decodeReason },
       raw: {
         ...signature,
         transaction_error: null,
