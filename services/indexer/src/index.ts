@@ -1080,6 +1080,7 @@ async function redecodeExistingTransactions(): Promise<{
     .select("id,signature,slot,block_time,market_pda,status,raw,action,ingested_at")
     .in("action", ["pmamm_tx", "unknown_error"])
     .not("market_pda", "is", null)
+    .neq("status", "failed")
     .gt("id", lastId)
     .order("id", { ascending: true })
     .range(0, REDECODE_BATCH_SIZE - 1);
@@ -1091,6 +1092,8 @@ async function redecodeExistingTransactions(): Promise<{
   const records = data || [];
 
   if (records.length === 0) {
+    metadata.last_pass_last_id = lastId;
+    metadata.last_id = 0;
     metadata.complete = true;
     metadata.completed_at = new Date().toISOString();
 
@@ -1147,7 +1150,8 @@ async function redecodeExistingTransactions(): Promise<{
   const newestProcessedId = Number(records[records.length - 1].id);
   const complete = records.length < REDECODE_BATCH_SIZE;
 
-  metadata.last_id = newestProcessedId;
+  metadata.last_pass_last_id = newestProcessedId;
+  metadata.last_id = complete ? 0 : newestProcessedId;
   metadata.scanned = Number(metadata.scanned || 0) + records.length;
   metadata.last_run_at = new Date().toISOString();
   metadata.complete = complete;
