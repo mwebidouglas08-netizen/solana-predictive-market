@@ -19,3 +19,9 @@ allowBuilds:
 # Compatible patch upgrade for Next.js's pinned CSS processor.
 overrides:
   postcss: ^8.5.34
+  stream-json: ^3.6.0
+  cross-spawn: ^7.1.0
+  fast-redact: ^3.5.0
+  uuid: ^11.1.0
+  toml: ^5.0.1
+  sharp: ^0.35.5
