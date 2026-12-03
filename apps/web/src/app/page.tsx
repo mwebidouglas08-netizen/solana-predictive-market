@@ -6,7 +6,7 @@ import { useMarkets } from "@/lib/use-markets";
 import { endLabel, marketStatus, shortAddress } from "@/lib/market-utils";
 
 export default function Home() {
-  const { markets, loading, error, refresh, updatedAt } = useMarkets(50);
+  const { markets, loading, error, refresh, updatedAt } = useMarkets();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
@@ -458,7 +458,7 @@ export default function Home() {
         )}
         <div className="results-footer">
           <span>
-            {displayedMarkets.length} of {visible.length} matching markets · {markets.length} loaded · up to 50 fetched
+            {displayedMarkets.length} of {visible.length} matching markets · {markets.length} loaded · all indexed markets
             view
           </span>
           <span>

@@ -18,7 +18,10 @@ export interface MarketRow {
   meta?: MarketMeta;
 }
 
+const MARKET_PAGE_SIZE = 200;
+const MARKET_PAGE_CONCURRENCY = 4;
 const MARKET_CACHE_TTL = 30_000;
+const MARKET_CACHE_KEY = 0;
 
 const marketCache = new Map<
   number,
@@ -45,8 +48,56 @@ async function loadMetadata(): Promise<Record<string, MarketMeta>> {
   return metadataCache;
 }
 
-export function useMarkets(limit = 100) {
-  const initialCache = marketCache.get(limit);
+async function fetchAllIndexedMarkets(): Promise<any[]> {
+  const collected: any[] = [];
+  let offset = 0;
+
+  while (true) {
+    const offsets = Array.from(
+      { length: MARKET_PAGE_CONCURRENCY },
+      (_, index) => offset + index * MARKET_PAGE_SIZE,
+    );
+
+    const pages = await Promise.all(
+      offsets.map(async (pageOffset) => {
+        const res = await fetch(
+          `${API_URL}/markets?limit=${MARKET_PAGE_SIZE}&offset=${pageOffset}`,
+          {
+            cache: "no-store",
+            signal: AbortSignal.timeout(15000),
+          },
+        );
+
+        if (!res.ok) {
+          throw new Error(`Market API unavailable (${res.status})`);
+        }
+
+        const json = await res.json();
+
+        if (!Array.isArray(json.markets)) {
+          throw new Error("Invalid market API response");
+        }
+
+        return json.markets;
+      }),
+    );
+
+    for (const page of pages) {
+      collected.push(...page);
+    }
+
+    if (pages.some((page) => page.length < MARKET_PAGE_SIZE)) {
+      break;
+    }
+
+    offset += MARKET_PAGE_SIZE * MARKET_PAGE_CONCURRENCY;
+  }
+
+  return collected;
+}
+
+export function useMarkets() {
+  const initialCache = marketCache.get(MARKET_CACHE_KEY);
 
   const [markets, setMarkets] = useState<MarketRow[]>(
     initialCache?.markets ?? [],
@@ -61,187 +112,171 @@ export function useMarkets(limit = 100) {
   const mounted = useRef(false);
   const hasData = useRef(Boolean(initialCache));
 
-  const refresh = useCallback(
-    async (force = true) => {
-      if (running.current) return;
+  const refresh = useCallback(async (force = true) => {
+    if (running.current) return;
 
-      const cached = marketCache.get(limit);
+    const cached = marketCache.get(MARKET_CACHE_KEY);
 
-      if (
-        !force &&
-        cached &&
-        Date.now() - cached.timestamp < MARKET_CACHE_TTL
-      ) {
-        if (mounted.current && !hasData.current) {
-          hasData.current = true;
-          setMarkets(cached.markets);
-          setUpdatedAt(new Date(cached.timestamp));
-          setLoading(false);
-        }
-        return;
+    if (
+      !force &&
+      cached &&
+      Date.now() - cached.timestamp < MARKET_CACHE_TTL
+    ) {
+      if (mounted.current && !hasData.current) {
+        hasData.current = true;
+        setMarkets(cached.markets);
+        setUpdatedAt(new Date(cached.timestamp));
+        setLoading(false);
       }
+      return;
+    }
 
-      running.current = true;
+    running.current = true;
 
-      if (mounted.current) {
-        if (!hasData.current) setLoading(true);
-        setError(null);
-      }
+    if (mounted.current) {
+      if (!hasData.current) setLoading(true);
+      setError(null);
+    }
 
-      let timeout: ReturnType<typeof setTimeout> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      let rows: MarketRow[] = [];
+      let apiSucceeded = false;
+      let apiError: string | null = null;
 
       try {
-        let rows: MarketRow[] = [];
-        let apiError: string | null = null;
-        let apiSucceeded = false;
+        const indexedRows = await fetchAllIndexedMarkets();
 
-        // Use the indexed API first.
+        apiSucceeded = true;
+
+        rows = indexedRows
+          .filter((m) => typeof m.market_pda === "string" && m.market_pda.length > 0)
+          .map((m) => ({
+            publicKey: m.market_pda,
+            marketId: String(m.market_id),
+            name: decodeMarketName(m.market_name),
+            endTs: String(
+              Math.floor(new Date(m.end_ts).getTime() / 1000),
+            ),
+            resolved: m.resolved === true,
+            winningSide: Number(m.winning_side ?? 0),
+            initialPriceBps: Number(m.initial_price_bps),
+            source: "api" as const,
+          }));
+      } catch (e) {
+        apiError =
+          e instanceof Error ? e.message : "Market API unavailable";
+      }
+
+      // RPC is a recovery path only. Never replace a successful indexed
+      // response, including a legitimate empty response.
+      if (!apiSucceeded) {
+        const metaMap = await loadMetadata().catch(
+          () => ({} as Record<string, MarketMeta>),
+        );
+
         try {
-          const res = await fetch(`${API_URL}/markets?limit=${limit}`, {
-            cache: "no-store",
-            signal: AbortSignal.timeout(8000),
+          const client = createReadOnlyPmAmmClient({
+            rpcUrl: RPC_URL,
+            programId: PM_AMM_PROGRAM_ID,
+            collateralMint: COLLATERAL_MINT,
           });
 
-          if (!res.ok) {
-            apiError = `Market API unavailable (${res.status})`;
-          } else {
-            const json = await res.json();
+          const all = await Promise.race([
+            client.fetchAllMarkets(443),
+            new Promise<never>((_, reject) => {
+              timeout = setTimeout(
+                () => reject(new Error("RPC request timed out")),
+                25000,
+              );
+            }),
+          ]);
 
-            if (!Array.isArray(json.markets)) {
-              throw new Error("Invalid market API response");
-            }
+          rows = all
+            .filter(
+              (m: any) =>
+                m.account.collateralMint.toBase58() === COLLATERAL_MINT,
+            )
+            .map((m: any) => {
+              const pk = m.publicKey.toBase58();
+              const meta = metaMap[pk];
 
-            apiSucceeded = true;
-
-            rows = json.markets.map((m: any) => ({
-              publicKey: m.market_pda,
-              marketId: String(m.market_id),
-              name: decodeMarketName(m.market_name),
-              endTs: String(
-                Math.floor(new Date(m.end_ts).getTime() / 1000),
-              ),
-              resolved: !!m.resolved,
-              winningSide: Number(m.winning_side || 0),
-              initialPriceBps: Number(m.initial_price_bps ?? 5000),
-              source: "api" as const,
-            }));
-
-            rows = rows.filter((m) => m.publicKey);
-          }
-        } catch (e) {
-          apiError =
-            e instanceof Error ? e.message : "Market API unavailable";
-        }
-
-        // A successful empty API response is valid.
-        // Only use RPC fallback when the API itself fails.
-        if (!apiSucceeded) {
-          const metaMap = await loadMetadata().catch(
-            () => ({} as Record<string, MarketMeta>),
-          );
-
-          try {
-            const client = createReadOnlyPmAmmClient({
-              rpcUrl: RPC_URL,
-              programId: PM_AMM_PROGRAM_ID,
-              collateralMint: COLLATERAL_MINT,
+              return {
+                publicKey: pk,
+                marketId: m.account.marketId.toString(),
+                name:
+                  decodeMarketName(m.account.name) ||
+                  meta?.question ||
+                  meta?.name,
+                endTs: m.account.endTs.toString(),
+                resolved: m.account.resolved,
+                winningSide: m.account.winningSide,
+                initialPriceBps: m.account.initialPriceBps,
+                source: "onchain" as const,
+                meta,
+              };
             });
 
-            const all = await Promise.race([
-              client.fetchAllMarkets(443),
-              new Promise<never>((_, reject) => {
-                timeout = setTimeout(
-                  () => reject(new Error("RPC request timed out")),
-                  25000,
-                );
-              }),
-            ]);
-
-            rows = all
-              .filter(
-                (m: any) =>
-                  m.account.collateralMint.toBase58() === COLLATERAL_MINT,
-              )
-              .slice(0, limit)
-              .map((m: any) => {
-                const pk = m.publicKey.toBase58();
-                const meta = metaMap[pk];
-
-                return {
-                  publicKey: pk,
-                  marketId: m.account.marketId.toString(),
-                  name:
-                    decodeMarketName(m.account.name) ||
-                    meta?.question ||
-                    meta?.name,
-                  endTs: m.account.endTs.toString(),
-                  resolved: m.account.resolved,
-                  winningSide: m.account.winningSide,
-                  initialPriceBps: m.account.initialPriceBps,
-                  source: "onchain" as const,
-                  meta,
-                };
-              });
-
-            if (apiError && mounted.current) {
-              setError(
-                `Indexed API unavailable; showing on-chain markets. (${apiError})`,
-              );
-            }
-          } catch (chainErr) {
-            if (apiError) throw new Error(apiError);
-            throw chainErr;
-          }
-        }
-
-        // Cache both API and RPC results, including valid empty results.
-        marketCache.set(limit, {
-          markets: rows,
-          timestamp: Date.now(),
-        });
-
-        hasData.current = true;
-
-        if (mounted.current) {
-          setMarkets(rows);
-          setUpdatedAt(new Date());
-
-          // Optional metadata must never delay market rendering.
-          void loadMetadata().then((metaMap) => {
-            if (!mounted.current || !Object.keys(metaMap).length) return;
-
-            setMarkets((prev) =>
-              prev.map((row) => {
-                const meta = metaMap[row.publicKey];
-
-                return meta
-                  ? {
-                      ...row,
-                      meta,
-                      name: row.name || meta.question || meta.name,
-                    }
-                  : row;
-              }),
+          if (apiError && mounted.current) {
+            setError(
+              `Indexed API unavailable; showing on-chain markets. (${apiError})`,
             );
-          });
-        }
-      } catch (e) {
-        if (mounted.current) {
-          setError(
-            e instanceof Error && e.message
-              ? `Market data unavailable: ${e.message}`
-              : "We couldn’t reach the market network. Check your connection and try again. Existing results may be out of date.",
+          }
+        } catch (chainErr) {
+          throw new Error(
+            apiError ||
+              (chainErr instanceof Error
+                ? chainErr.message
+                : "Market data unavailable"),
           );
         }
-      } finally {
-        clearTimeout(timeout);
-        running.current = false;
-
-        if (mounted.current) setLoading(false);
       }
-    },
-    [limit],
-  );
+
+      marketCache.set(MARKET_CACHE_KEY, {
+        markets: rows,
+        timestamp: Date.now(),
+      });
+
+      hasData.current = true;
+
+      if (mounted.current) {
+        setMarkets(rows);
+        setUpdatedAt(new Date());
+
+        void loadMetadata().then((metaMap) => {
+          if (!mounted.current || !Object.keys(metaMap).length) return;
+
+          setMarkets((prev) =>
+            prev.map((row) => {
+              const meta = metaMap[row.publicKey];
+
+              return meta
+                ? {
+                    ...row,
+                    meta,
+                    name: row.name || meta.question || meta.name,
+                  }
+                : row;
+            }),
+          );
+        });
+      }
+    } catch (e) {
+      if (mounted.current) {
+        setError(
+          e instanceof Error && e.message
+            ? `Market data unavailable: ${e.message}`
+            : "We couldn’t reach the market network. Existing results may be out of date.",
+        );
+      }
+    } finally {
+      clearTimeout(timeout);
+      running.current = false;
+
+      if (mounted.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     mounted.current = true;

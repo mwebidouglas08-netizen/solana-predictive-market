@@ -10,6 +10,9 @@ test("read API validates limits and refuses arbitrary tables", async () => {
   for (const limit of ["0", "-1", "NaN", "1.5", "201"]) {
     assert.equal((await call(["markets"], `?limit=${limit}`)).status, 400);
   }
+  for (const offset of ["-1", "NaN", "1.5", "1000001"]) {
+    assert.equal((await call(["markets"], `?offset=${offset}`)).status, 400);
+  }
   assert.equal((await call(["indexer_cursors"])).status, 404);
   assert.equal((await call(["markets"], "?resolved=bogus")).status, 400);
   assert.equal((await call(["markets", "invalid", "tx"])).status, 404);
@@ -22,12 +25,14 @@ test("read API uses a publishable key and fixed PostgREST query", async () => {
     assert.equal(url.hostname, "urgbjjxsybdgtsuppoio.supabase.co");
     assert.equal(url.pathname, "/rest/v1/markets");
     assert.equal(url.searchParams.get("limit"), "12");
+    assert.equal(url.searchParams.get("offset"), "400");
+    assert.equal(url.searchParams.get("order"), "market_pda.asc");
     assert.equal(url.searchParams.get("resolved"), "eq.false");
     assert.match((init?.headers as Record<string, string>).apikey, /^sb_publishable_/);
     return Response.json([{ market_pda: "test" }]);
   };
   try {
-    const response = await call(["markets"], "?limit=12&resolved=false");
+    const response = await call(["markets"], "?limit=12&offset=400&resolved=false");
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { markets: [{ market_pda: "test" }] });
   } finally { globalThis.fetch = original; }

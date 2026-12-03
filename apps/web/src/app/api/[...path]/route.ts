@@ -9,9 +9,16 @@ const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 export async function GET(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const limitText = request.nextUrl.searchParams.get("limit") ?? "50";
+  const offsetText = request.nextUrl.searchParams.get("offset") ?? "0";
+
   if (!/^\d+$/.test(limitText) || Number(limitText) < 1 || Number(limitText) > 200) {
     return NextResponse.json({ error: "limit must be an integer from 1 to 200" }, { status: 400 });
   }
+
+  if (!/^\d+$/.test(offsetText) || !Number.isSafeInteger(Number(offsetText)) || Number(offsetText) > 1000000) {
+    return NextResponse.json({ error: "invalid offset" }, { status: 400 });
+  }
+
   const query = new URLSearchParams({ select: "*", limit: limitText });
   let table: string;
   let field: string;
@@ -21,7 +28,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     table = "markets"; field = "markets";
     query.set("select", "market_pda,market_id,market_name,authority,collateral_mint,yes_mint,no_mint,vault,end_ts,initial_price_bps,resolved,winning_side,updated_at");
     query.set("collateral_mint", `eq.${COLLATERAL_MINT}`);
-    query.set("order", "updated_at.desc");
+    query.set("order", "market_pda.asc");
+    query.set("offset", offsetText);
     const resolved = request.nextUrl.searchParams.get("resolved");
     if (resolved !== null) {
       if (!["true", "false"].includes(resolved)) return NextResponse.json({ error: "invalid resolved filter" }, { status: 400 });
