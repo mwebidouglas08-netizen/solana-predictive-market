@@ -6,7 +6,7 @@ import { useMarkets } from "@/lib/use-markets";
 import { endLabel, marketStatus, shortAddress } from "@/lib/market-utils";
 
 export default function Home() {
-  const { markets, loading, error, refresh, updatedAt } = useMarkets(200);
+  const { markets, loading, error, refresh, updatedAt } = useMarkets(50);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
@@ -14,6 +14,7 @@ export default function Home() {
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [storageNote, setStorageNote] = useState("");
   const [now, setNow] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(24);
   useEffect(() => {
     setNow(Date.now());
     try {
@@ -71,6 +72,12 @@ export default function Home() {
         ),
     [markets, query, filter, category, sort, watchlist, now],
   );
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [query, filter, category, sort]);
+
+  const displayedMarkets = visible.slice(0, visibleCount);
+
   function toggle(address: string) {
     const next = watchlist.includes(address)
       ? watchlist.filter((x) => x !== address)
@@ -318,7 +325,7 @@ export default function Home() {
           </div>
         ) : visible.length ? (
           <div className="market-grid">
-            {visible.map((m, i) => {
+            {displayedMarkets.map((m, i) => {
               const state = marketStatus(m, now || Date.now());
               const yes = Math.min(100, Math.max(0, m.initialPriceBps / 100));
               return (
@@ -439,9 +446,19 @@ export default function Home() {
             )}
           </div>
         )}
+        {visible.length > displayedMarkets.length && (
+          <div className="market-load-more">
+            <button
+              className="button button-outline"
+              onClick={() => setVisibleCount((count) => count + 24)}
+            >
+              Load more markets ({visible.length - displayedMarkets.length} remaining)
+            </button>
+          </div>
+        )}
         <div className="results-footer">
           <span>
-            {visible.length} of {markets.length} loaded markets · up to 200 per
+            {displayedMarkets.length} of {visible.length} matching markets · {markets.length} loaded · up to 50 fetched
             view
           </span>
           <span>

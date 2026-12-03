@@ -2232,3 +2232,9 @@ main {
 .mobile-wallet-dialog a, .mobile-wallet-dialog button { display: block; padding: 12px; margin: 8px 0; border: 1px solid #53636a; border-radius: 8px; color: #72e5ae; width: 100%; text-align: center; }
 .mobile-wallet-dialog button:disabled { opacity: .6; }
 .wallet-error { padding: 12px; background: #542c25; color: white; overflow-wrap: anywhere; }
+
+.market-load-more {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem auto;
+}
