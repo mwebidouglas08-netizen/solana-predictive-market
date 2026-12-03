@@ -22,9 +22,16 @@ const markets = [
   },
 ];
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/markets?limit=200", (route) =>
-    route.fulfill({ json: { markets } }),
-  );
+  await page.route("**/api/markets**", (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+
+    return route.fulfill({
+      json: {
+        markets: markets.slice(offset, offset + 200),
+      },
+    });
+  });
 });
 test("market search, filters, sorting and persistent watchlist", async ({
   page,
