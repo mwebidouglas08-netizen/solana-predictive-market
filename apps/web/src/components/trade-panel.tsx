@@ -68,13 +68,18 @@ export function TradePanel({
     lp?: string;
   }>({});
   const version = useRef(0);
+  const lastRefreshAt = useRef(0);
   const rc = useMemo(() => readClient(connection), [connection]);
   const owner = wallet.publicKey?.toBase58();
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { silent?: boolean }) => {
     const id = ++version.current;
-    setReviewing(false);
-    setLoading(true);
-    setLoadError("");
+    const silent = options?.silent ?? false;
+    lastRefreshAt.current = Date.now();
+
+    if (!silent) {
+      setReviewing(false);
+      setLoading(true);
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const pk = new PublicKey(marketPda);
@@ -92,26 +97,35 @@ export function TradePanel({
       assertSupportedCollateral(m);
       setMarket(m);
       setUpdatedAt(new Date());
+      setLoadError("");
+
       if (owner) {
-        const b = await fetchWalletBalances(
-          connection,
-          new PublicKey(owner),
-          m,
-        );
-        const pos = await rc.fetchLpPosition(pk, new PublicKey(owner));
-        if (id === version.current)
-          setBalances({ ...b, lp: pos?.shares?.toString?.() ?? "0" });
+        const ownerKey = new PublicKey(owner);
+        const [b, pos] = await Promise.all([
+          fetchWalletBalances(connection, ownerKey, m),
+          rc.fetchLpPosition(pk, ownerKey),
+        ]);
+
+        if (id === version.current) {
+          setBalances({
+            ...b,
+            lp: pos?.shares?.toString?.() ?? "0",
+          });
+        }
+      } else {
+        setBalances({});
       }
     } catch (e) {
-      if (id === version.current)
+      if (id === version.current && !silent) {
         setLoadError(
           e instanceof Error && e.message === "Market not found"
             ? "This market does not exist on the selected network."
             : "Market or wallet data could not be refreshed. Check the network and retry before trading.",
         );
+      }
     } finally {
       clearTimeout(timer);
-      if (id === version.current) setLoading(false);
+      if (id === version.current && !silent) setLoading(false);
     }
   }, [rc, connection, owner, marketPda]);
   useEffect(() => {
@@ -119,8 +133,30 @@ export function TradePanel({
     setMarket(null);
     setReviewing(false);
     void refresh();
+
     return () => {
       version.current++;
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    const refreshIfStale = () => {
+      if (document.visibilityState !== "visible") return;
+
+      // Avoid duplicate RPC reads when focus and visibility events fire together.
+      if (Date.now() - lastRefreshAt.current < 15_000) return;
+
+      void refresh({ silent: true });
+    };
+
+    const timer = window.setInterval(refreshIfStale, 30_000);
+    window.addEventListener("focus", refreshIfStale);
+    document.addEventListener("visibilitychange", refreshIfStale);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshIfStale);
+      document.removeEventListener("visibilitychange", refreshIfStale);
     };
   }, [refresh]);
   const q = useMemo(() => {
@@ -648,7 +684,7 @@ export function TradePanel({
           )}
           <div className="summary-divider" />
           <span className="small-muted">Your market balances</span>
-          <div className="balance-strip">
+          <div className="balance-strip" aria-label="Market token balances">
             <div>
               <small>YES</small>
               <strong>{balances.yes ?? "—"}</strong>
@@ -662,9 +698,9 @@ export function TradePanel({
               <strong>{balances.lp ?? "—"}</strong>
             </div>
           </div>
-          <p className="data-note">
+          <p className="data-note" aria-live="polite">
             {owner
-              ? "Read from the connected wallet. Refresh after changes."
+              ? `Read from the connected wallet${updatedAt ? `. Updated ${updatedAt.toLocaleTimeString()}.` : "."}`
               : "Connect a wallet to see your positions."}
           </p>
         </aside>
